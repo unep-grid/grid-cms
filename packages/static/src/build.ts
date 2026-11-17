@@ -1,0 +1,240 @@
+import { h, type VNode } from "preact";
+import { renderToString } from "preact-render-to-string";
+import type { BaseData, Entry, PageContext, SiteConfig } from "./config.ts";
+import { markdownToHtml, splitFrontmatter } from "./markdown.ts";
+import type { ContentSource } from "./source.ts";
+
+export interface BuildOptions {
+  /** Include `status: draft` entries (editor preview only, never deploy). */
+  drafts?: boolean;
+}
+
+export interface BuildIssue {
+  path: string;
+  message: string;
+}
+
+export interface BuildResult {
+  /** Output file path (e.g. `en/news/x/index.html`) to HTML. */
+  pages: Map<string, string>;
+  entries: Entry[];
+  issues: BuildIssue[];
+}
+
+const ENTRY_PATH = /^(?<locale>[^/]+)\/(?<slug>[a-z0-9][a-z0-9-]*)\.md$/;
+
+export function fillRoute(
+  pattern: string,
+  params: Record<string, string>,
+): string {
+  return pattern.replace(/\{(\w+)\}/g, (_, key: string) => {
+    const value = params[key];
+    if (value === undefined) {
+      throw new Error(`Route "${pattern}" needs {${key}}`);
+    }
+    return value;
+  });
+}
+
+/** `/en/news/x/` -> `en/news/x/index.html`. */
+export function outputPath(url: string): string {
+  const clean = url.replace(/^\/+/, "");
+  if (clean === "" || clean.endsWith("/")) {
+    return `${clean}index.html`;
+  }
+  return clean;
+}
+
+export async function loadEntries(
+  site: SiteConfig,
+  source: ContentSource,
+  options: BuildOptions = {},
+): Promise<{ entries: Entry[]; issues: BuildIssue[] }> {
+  const entries: Entry[] = [];
+  const issues: BuildIssue[] = [];
+
+  for (const [name, collection] of Object.entries(site.collections)) {
+    const dir = collection.dir.replace(/\/+$/, "");
+    for (const path of await source.list(dir)) {
+      const match = ENTRY_PATH.exec(path.slice(dir.length + 1));
+      if (!match?.groups) {
+        if (path.endsWith(".md")) {
+          issues.push({
+            path,
+            message: "Expected <locale>/<slug>.md (lowercase slug)",
+          });
+        }
+        continue;
+      }
+      const { locale = "", slug = "" } = match.groups;
+      if (!site.locales.includes(locale)) {
+        issues.push({ path, message: `Unknown locale "${locale}"` });
+        continue;
+      }
+      try {
+        const { data, body } = splitFrontmatter(await source.read(path));
+        const parsed = collection.schema.safeParse(data);
+        if (!parsed.success) {
+          for (const issue of parsed.error.issues) {
+            issues.push({
+              path,
+              message: `${issue.path.join(".") || "(root)"}: ${issue.message}`,
+            });
+          }
+          continue;
+        }
+        if (parsed.data.status === "draft" && !options.drafts) {
+          continue;
+        }
+        entries.push({
+          collection: name,
+          locale,
+          slug,
+          path,
+          url: fillRoute(collection.route, { locale, slug }),
+          data: parsed.data,
+          body,
+          html: await markdownToHtml(body),
+          translations: {},
+        });
+      } catch (error) {
+        issues.push({ path, message: (error as Error).message });
+      }
+    }
+  }
+
+  linkTranslations(entries, issues);
+  return { entries: sortEntries(site, entries), issues };
+}
+
+function linkTranslations(entries: Entry[], issues: BuildIssue[]): void {
+  const groups = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const key = `${entry.collection}:${entry.data.translationKey ?? entry.slug}`;
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
+  }
+  for (const group of groups.values()) {
+    for (const entry of group) {
+      for (const other of group) {
+        if (other === entry) {
+          continue;
+        }
+        if (other.locale === entry.locale) {
+          issues.push({
+            path: other.path,
+            message: `Duplicate ${other.locale} translation of ${entry.path}`,
+          });
+          continue;
+        }
+        entry.translations[other.locale] = other.url;
+      }
+    }
+  }
+}
+
+function sortEntries(site: SiteConfig, entries: Entry[]): Entry[] {
+  const time = (entry: Entry<BaseData>) => entry.data.date?.getTime() ?? 0;
+  return [...entries].sort((a, b) => {
+    if (a.collection !== b.collection) {
+      return a.collection.localeCompare(b.collection);
+    }
+    if (
+      site.collections[a.collection]?.sortByDate !== false &&
+      time(a) !== time(b)
+    ) {
+      return time(b) - time(a);
+    }
+    return a.slug.localeCompare(b.slug);
+  });
+}
+
+function renderPage<P>(node: VNode<P>): string {
+  return `<!doctype html>\n${renderToString(node as VNode)}\n`;
+}
+
+export async function build(
+  site: SiteConfig,
+  source: ContentSource,
+  options: BuildOptions = {},
+): Promise<BuildResult> {
+  const { entries, issues } = await loadEntries(site, source, options);
+  const pages = new Map<string, string>();
+
+  const addPage = (url: string, html: string) => {
+    const file = outputPath(url);
+    if (pages.has(file)) {
+      issues.push({ path: url, message: "Two pages share this URL" });
+    }
+    pages.set(file, html);
+  };
+
+  const context = (
+    locale: string,
+    alternates: Record<string, string>,
+  ): PageContext => ({
+    site,
+    locale,
+    entries,
+    alternates,
+  });
+
+  for (const entry of entries) {
+    const collection = site.collections[entry.collection];
+    if (!collection) {
+      continue;
+    }
+    const props = { ...context(entry.locale, entry.translations), entry };
+    addPage(entry.url, renderPage(h(collection.template, props)));
+  }
+
+  for (const [name, collection] of Object.entries(site.collections)) {
+    const index = collection.index;
+    if (!index) {
+      continue;
+    }
+    const alternates = Object.fromEntries(
+      site.locales.map((locale) => [
+        locale,
+        fillRoute(index.route, { locale }),
+      ]),
+    );
+    for (const locale of site.locales) {
+      const items = entries.filter(
+        (e) => e.collection === name && e.locale === locale,
+      );
+      const url = fillRoute(index.route, { locale });
+      const others = Object.fromEntries(
+        Object.entries(alternates).filter(([other]) => other !== locale),
+      );
+      const props = { ...context(locale, others), collection: name, items };
+      addPage(url, renderPage(h(index.template, props)));
+    }
+  }
+
+  addPage(
+    "/",
+    redirectPage(
+      fillRoute(site.home ?? "/{locale}/", { locale: site.defaultLocale }),
+    ),
+  );
+  addPage("/sitemap.xml", sitemap(site, [...pages.keys()]));
+  return { pages, entries, issues };
+}
+
+function redirectPage(target: string): string {
+  return `<!doctype html>\n<meta charset="utf-8"><meta http-equiv="refresh" content="0; url=${target}"><link rel="canonical" href="${target}">\n`;
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/[<>&'"]/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+function sitemap(site: SiteConfig, files: string[]): string {
+  const origin = site.url.replace(/\/+$/, "");
+  const urls = files
+    .filter((file) => file.endsWith("index.html") && file !== "index.html")
+    .map((file) => `/${file.slice(0, -"index.html".length)}`)
+    .sort()
+    .map((url) => `  <url><loc>${escapeXml(origin + url)}</loc></url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+}

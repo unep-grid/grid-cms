@@ -1,0 +1,154 @@
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import site from "../../../examples/site/gridcms.config.ts";
+import {
+  build,
+  fillRoute,
+  memorySource,
+  outputPath,
+  splitFrontmatter,
+} from "../src/index.ts";
+import { fsSource } from "../src/node.ts";
+
+const root = fileURLToPath(new URL("../../../examples/site/", import.meta.url));
+
+describe("build (example site)", async () => {
+  const result = await build(site, fsSource(root));
+  const page = (file: string) => {
+    const html = result.pages.get(file);
+    expect(html, file).toBeDefined();
+    return html ?? "";
+  };
+
+  it("reports no issues", () => {
+    expect(result.issues).toEqual([]);
+  });
+
+  it("renders entries, indexes, redirect and sitemap", () => {
+    expect([...result.pages.keys()].sort()).toEqual([
+      "en/about/index.html",
+      "en/news/el-nino-returns/index.html",
+      "en/news/index.html",
+      "fr/about/index.html",
+      "fr/news/index.html",
+      "fr/news/le-retour-d-el-nino/index.html",
+      "index.html",
+      "sitemap.xml",
+    ]);
+    expect(page("index.html")).toContain('url=/en/news/"');
+    expect(page("sitemap.xml")).toContain(
+      "<loc>https://next.unepgrid.ch/fr/news/le-retour-d-el-nino/</loc>",
+    );
+  });
+
+  it("excludes drafts unless asked", async () => {
+    expect(result.entries.some((e) => e.data.status === "draft")).toBe(false);
+    expect(page("en/news/index.html")).not.toContain("land cover");
+    const preview = await build(site, fsSource(root), { drafts: true });
+    expect(preview.pages.has("en/news/land-cover-map/index.html")).toBe(true);
+  });
+
+  it("links translations by translationKey or slug", () => {
+    const article = page("en/news/el-nino-returns/index.html");
+    expect(article).toContain(
+      'hreflang="fr" href="/fr/news/le-retour-d-el-nino/"',
+    );
+    expect(page("fr/about/index.html")).toContain(
+      'hreflang="en" href="/en/about/"',
+    );
+  });
+
+  it("renders GFM and drops unsafe content", () => {
+    const article = page("en/news/el-nino-returns/index.html");
+    expect(article).toContain("<table>");
+    expect(article).toContain('<a href="https://unepgrid.ch">safe link</a>');
+    expect(article).not.toContain("<script");
+    expect(article).not.toContain("javascript:");
+  });
+
+  it("is deterministic", async () => {
+    const again = await build(site, fsSource(root));
+    expect([...again.pages]).toEqual([...result.pages]);
+  });
+
+  it("matches the article snapshot", () => {
+    expect(page("en/news/el-nino-returns/index.html")).toMatchSnapshot();
+  });
+});
+
+describe("drafts layered over the repo (editor preview)", () => {
+  it("renders an unsaved edit on top of the files on disk", async () => {
+    const draft = memorySource(
+      {
+        "content/pages/en/about.md":
+          "---\ntitle: About (edited)\nstatus: published\n---\nNew text.",
+      },
+      fsSource(root),
+    );
+    const result = await build(site, draft);
+    expect(result.pages.get("en/about/index.html")).toContain("About (edited)");
+    expect(result.pages.get("fr/about/index.html")).toContain("À propos");
+  });
+});
+
+describe("validation", () => {
+  it("reports schema, path and locale issues without throwing", async () => {
+    const source = memorySource({
+      "content/news/en/no-title.md": "---\nstatus: published\n---\nx",
+      "content/news/en/Bad_Slug.md": "---\ntitle: x\n---\n",
+      "content/news/de/hallo.md": "---\ntitle: x\n---\n",
+      "content/news/en/broken.md": "---\ntitle: [unclosed\n---\n",
+    });
+    const { issues } = await build(site, source);
+    const byPath = Object.fromEntries(issues.map((i) => [i.path, i.message]));
+    expect(byPath["content/news/en/no-title.md"]).toMatch(/^title:/);
+    expect(byPath["content/news/en/Bad_Slug.md"]).toMatch(/lowercase slug/);
+    expect(byPath["content/news/de/hallo.md"]).toMatch(/Unknown locale/);
+    expect(byPath["content/news/en/broken.md"]).toBeDefined();
+  });
+
+  it("flags two files of the same locale sharing a translationKey", async () => {
+    const source = memorySource({
+      "content/pages/en/a.md":
+        "---\ntitle: A\nstatus: published\ntranslationKey: k\n---\n",
+      "content/pages/en/b.md":
+        "---\ntitle: B\nstatus: published\ntranslationKey: k\n---\n",
+    });
+    const { issues } = await build(site, source);
+    expect(
+      issues.some((i) => i.message.startsWith("Duplicate en translation")),
+    ).toBe(true);
+  });
+});
+
+describe("helpers", () => {
+  it("fills routes and maps URLs to files", () => {
+    expect(
+      fillRoute("/{locale}/news/{slug}/", { locale: "fr", slug: "x" }),
+    ).toBe("/fr/news/x/");
+    expect(() => fillRoute("/{locale}/{slug}/", { locale: "fr" })).toThrow(
+      /slug/,
+    );
+    expect(outputPath("/")).toBe("index.html");
+    expect(outputPath("/en/news/")).toBe("en/news/index.html");
+    expect(outputPath("/sitemap.xml")).toBe("sitemap.xml");
+  });
+
+  it("splits frontmatter and rejects non-mapping YAML", () => {
+    expect(splitFrontmatter("---\na: 1\n---\nbody")).toEqual({
+      data: { a: 1 },
+      body: "body",
+    });
+    expect(splitFrontmatter("no frontmatter")).toEqual({
+      data: {},
+      body: "no frontmatter",
+    });
+    expect(() => splitFrontmatter("---\n- a\n---\n")).toThrow(/mapping/);
+  });
+
+  it("keeps fsSource inside the site root", async () => {
+    await expect(fsSource(root).read("../../package.json")).rejects.toThrow(
+      /escapes/,
+    );
+  });
+});

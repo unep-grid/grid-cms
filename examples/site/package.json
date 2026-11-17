@@ -1,0 +1,14 @@
+{
+  "name": "example-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "gridstatic build",
+    "build:drafts": "gridstatic build --drafts"
+  },
+  "dependencies": {
+    "@fxi/gridstatic": "*",
+    "preact": "^10.27.2",
+    "zod": "^4.1.12"
+  }
+}
