@@ -52,6 +52,10 @@ export async function renderPreview(
     );
     html = html.replace(link[0], `<style>${css}</style>`);
   }
+  // Links would navigate the frame away from the preview. Targeting a new
+  // window inside a sandbox without `allow-popups` makes them inert.
+  html = html.replace(/<head>/i, '<head><base target="_blank">');
+
   const issues = result.issues
     .filter((issue) => Object.keys(drafts).includes(issue.path))
     .map((issue) => issue.message);

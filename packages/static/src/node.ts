@@ -1,4 +1,12 @@
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { SiteConfig } from "./config.ts";
 import { build, type BuildOptions, type BuildResult } from "./build.ts";
@@ -42,13 +50,22 @@ export interface WriteOptions extends BuildOptions {
   outDir: string;
 }
 
-/** Builds the site and writes it to `outDir` (emptied first). */
+/**
+ * Builds the site into `outDir`. A build with issues writes nothing, so the
+ * previous output stays live; a good build is written beside it and swapped
+ * in, so readers never see a half-written site.
+ */
 export async function buildToDisk(
   site: SiteConfig,
   options: WriteOptions,
 ): Promise<BuildResult> {
   const result = await build(site, fsSource(options.root), options);
-  const out = resolve(options.root, options.outDir);
+  if (result.issues.length > 0) {
+    return result;
+  }
+  const final = resolve(options.root, options.outDir);
+  const out = `${final}.next`;
+  const previous = `${final}.prev`;
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   if (site.publicDir) {
@@ -65,5 +82,13 @@ export async function buildToDisk(
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, html);
   }
+  await rm(previous, { recursive: true, force: true });
+  await rename(final, previous).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") {
+      throw error;
+    }
+  });
+  await rename(out, final);
+  await rm(previous, { recursive: true, force: true });
   return result;
 }

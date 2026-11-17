@@ -62,6 +62,7 @@ function ImageField({
         open={open}
         onOpenChange={setOpen}
         locale={locale}
+        imagesOnly
         onPick={(entry) => onChange(entry.src)}
       />
     </div>

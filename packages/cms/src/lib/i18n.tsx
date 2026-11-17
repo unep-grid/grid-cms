@@ -92,7 +92,7 @@ const en = {
   "toolbar.ordered": "Numbered list",
   "toolbar.quote": "Quote",
   "toolbar.table": "Insert table",
-  "toolbar.image": "Insert image",
+  "toolbar.image": "Insert image or file",
   "toolbar.rule": "Divider",
   "toolbar.undo": "Undo",
   "toolbar.redo": "Redo",
@@ -109,7 +109,7 @@ const en = {
   "media.title": "Media",
   "media.subtitle":
     "Images are converted to WebP, resized and stripped of location data on upload.",
-  "media.drop": "Drag & drop images, PDFs or GeoJSON here",
+  "media.drop": "Drag & drop images, PDF or GeoJSON files here",
   "media.browse": "or browse",
   "media.uploading": "Uploading {{name}}…",
   "media.uploaded": "{{name}} uploaded",
@@ -119,6 +119,11 @@ const en = {
   "media.alt": "Alt text",
   "media.insert": "Insert",
   "media.pick": "Pick an image",
+  "media.pickAny": "Insert an image or a file",
+  "media.dropImages": "Drag & drop images here (JPEG, PNG, WebP, AVIF, SVG)",
+  "media.imagesOnly": "Only images are accepted here.",
+  "media.linkText": "Link text",
+  "preview.reload": "Reload preview",
   "media.reduced": "Reduced before upload: {{from}} → {{to}}",
 } as const;
 
@@ -213,7 +218,7 @@ const fr: Record<MessageKey, string> = {
   "toolbar.ordered": "Liste numérotée",
   "toolbar.quote": "Citation",
   "toolbar.table": "Insérer un tableau",
-  "toolbar.image": "Insérer une image",
+  "toolbar.image": "Insérer une image ou un fichier",
   "toolbar.rule": "Séparateur",
   "toolbar.undo": "Annuler",
   "toolbar.redo": "Rétablir",
@@ -240,6 +245,12 @@ const fr: Record<MessageKey, string> = {
   "media.alt": "Texte alternatif",
   "media.insert": "Insérer",
   "media.pick": "Choisir une image",
+  "media.pickAny": "Insérer une image ou un fichier",
+  "media.dropImages":
+    "Glissez-déposez des images ici (JPEG, PNG, WebP, AVIF, SVG)",
+  "media.imagesOnly": "Seules les images sont acceptées ici.",
+  "media.linkText": "Texte du lien",
+  "preview.reload": "Recharger l'aperçu",
   "media.reduced": "Réduit avant l'envoi : {{from}} → {{to}}",
 };
 

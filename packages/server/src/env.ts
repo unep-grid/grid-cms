@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { resolve } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 export interface Env {
   mode: "mock" | "gitlab";
@@ -37,19 +38,37 @@ export interface Env {
 
 const root = resolve(import.meta.dirname, "../../..");
 
+function demoSecret(dataDir: string): string {
+  const file = join(dataDir, "session.key");
+  try {
+    const saved = readFileSync(file, "utf8").trim();
+    if (saved.length >= 32) {
+      return saved;
+    }
+  } catch {
+    // first start
+  }
+  const secret = randomBytes(32).toString("hex");
+  mkdirSync(dataDir, { recursive: true });
+  writeFileSync(file, `${secret}\n`, { mode: 0o600 });
+  return secret;
+}
+
 export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const get = (name: string, fallback = "") => source[name] ?? fallback;
   const mode = get("GRIDCMS_MODE", "mock");
   if (mode !== "mock" && mode !== "gitlab") {
     throw new Error(`GRIDCMS_MODE must be mock or gitlab, got "${mode}"`);
   }
+  const dataDir = resolve(get("DATA_DIR", resolve(root, ".data")));
   let sessionSecret = get("SESSION_SECRET");
   if (!sessionSecret) {
     if (mode === "gitlab") {
       throw new Error("SESSION_SECRET is required in gitlab mode");
     }
-    // Dev only: sessions end when the server restarts.
-    sessionSecret = randomBytes(32).toString("hex");
+    // Demo only: a key kept in the data dir, so `tsx watch` restarts do not
+    // sign everyone out and lose their unsaved drafts.
+    sessionSecret = demoSecret(dataDir);
   }
   const port = Number(get("PORT", "8787"));
   const publicUrl = get("PUBLIC_URL", `http://localhost:${port}`);
@@ -58,7 +77,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     port,
     sitePort: Number(get("SITE_PORT", "8788")),
     publicUrl,
-    dataDir: resolve(get("DATA_DIR", resolve(root, ".data"))),
+    dataDir,
     seedDir: resolve(get("SEED_DIR", resolve(root, "examples/site"))),
     sessionSecret,
     secureCookies: publicUrl.startsWith("https://"),

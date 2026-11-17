@@ -254,3 +254,71 @@ describe("http", () => {
     });
   });
 });
+
+describe("commit validation", () => {
+  const env = readEnv({
+    GRIDCMS_MODE: "mock",
+    PUBLIC_URL: "http://localhost:8787",
+  });
+
+  it("rejects updates without a base commit or without content, before touching files", async () => {
+    const app = createApp({
+      env,
+      repo,
+      store: memoryStore(),
+      sealer: await sealer("s"),
+    });
+    const start = await app.request("/auth/login");
+    const stateCookie = start.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const state = new URL(
+      start.headers.get("location") ?? "",
+      "http://x",
+    ).searchParams.get("state");
+    const callback = await app.request(
+      `/auth/callback?code=amartin&state=${state}`,
+      {
+        headers: { cookie: stateCookie },
+      },
+    );
+    const cookie =
+      callback.headers
+        .getSetCookie()
+        .find((value) => value.startsWith("gridcms_session="))
+        ?.split(";")[0] ?? "";
+    const post = (actions: unknown[]) =>
+      app.request("/api/commit", {
+        method: "POST",
+        headers: {
+          cookie,
+          "content-type": "application/json",
+          "x-gridcms": "1",
+        },
+        body: JSON.stringify({ message: "x", actions }),
+      });
+    const before = (await repo.read("content/pages/fr/about.md"))?.content;
+
+    const noBase = await post([
+      { action: "update", path: "content/pages/fr/about.md", content: "x" },
+    ]);
+    expect(noBase.status).toBe(400);
+
+    const base = (await repo.read("content/pages/fr/about.md"))?.commit?.id;
+    const noContent = await post([
+      {
+        action: "update",
+        path: "content/pages/fr/about.md",
+        content: "changed",
+        lastCommitId: base,
+      },
+      {
+        action: "update",
+        path: "content/pages/en/about.md",
+        lastCommitId: base,
+      },
+    ]);
+    expect(noContent.status).toBe(400);
+    expect((await repo.read("content/pages/fr/about.md"))?.content).toBe(
+      before,
+    );
+  });
+});

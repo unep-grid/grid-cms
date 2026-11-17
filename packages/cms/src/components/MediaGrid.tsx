@@ -7,21 +7,28 @@ import { useRepo } from "@/lib/store";
 import { uploadFile, variantSrc } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
-export function DropZone({
-  onUploaded,
-  compact,
-}: {
-  onUploaded?: (entry: MediaEntry) => void;
-  compact?: boolean;
-}) {
+const IMAGE_ACCEPT =
+  "image/jpeg,image/png,image/webp,image/avif,image/tiff,image/svg+xml";
+const ANY_ACCEPT = `${IMAGE_ACCEPT},application/pdf,.geojson`;
+
+export const isImage = (entry: MediaEntry) => entry.type.startsWith("image/");
+
+/** Uploads files with progress toasts; returns the stored entries. */
+export function useUpload() {
   const { t } = useI18n();
   const { refreshMedia, status, watchBuild } = useRepo();
-  const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(0);
 
-  const upload = async (files: FileList | File[]) => {
+  const upload = async (
+    files: FileList | File[],
+    options: { imagesOnly?: boolean } = {},
+  ): Promise<MediaEntry[]> => {
+    const entries: MediaEntry[] = [];
     for (const file of Array.from(files)) {
+      if (options.imagesOnly && !file.type.startsWith("image/")) {
+        toast.error(file.name, { description: t("media.imagesOnly") });
+        continue;
+      }
       setBusy((count) => count + 1);
       const id = toast.loading(t("media.uploading", { name: file.name }));
       try {
@@ -34,7 +41,7 @@ export function DropZone({
           id,
           description: `${entry.width ? `${entry.width}×${entry.height} · ` : ""}${formatBytes(entry.size)}${reduced}`,
         });
-        onUploaded?.(entry);
+        entries.push(entry);
       } catch (error) {
         toast.error(file.name, {
           id,
@@ -45,13 +52,38 @@ export function DropZone({
         setBusy((count) => count - 1);
       }
     }
-    await refreshMedia();
-    if (status) {
-      const next = await api.status().catch(() => undefined);
-      if (next) {
-        watchBuild(next.head);
+    if (entries.length > 0) {
+      await refreshMedia();
+      if (status) {
+        const next = await api.status().catch(() => undefined);
+        if (next) {
+          watchBuild(next.head);
+        }
       }
     }
+    return entries;
+  };
+
+  return { upload, busy };
+}
+
+export function DropZone({
+  onUploaded,
+  compact,
+  imagesOnly,
+}: {
+  onUploaded?: (entry: MediaEntry) => void;
+  compact?: boolean;
+  imagesOnly?: boolean;
+}) {
+  const { t } = useI18n();
+  const { upload: send, busy } = useUpload();
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+
+  const upload = async (files: FileList | File[]) => {
+    const entries = await send(files, { imagesOnly });
+    entries.forEach((entry) => onUploaded?.(entry));
   };
 
   const drop = (event: DragEvent) => {
@@ -81,7 +113,7 @@ export function DropZone({
           busy > 0 && "animate-pulse",
         )}
       />
-      <p>{t("media.drop")}</p>
+      <p>{t(imagesOnly ? "media.dropImages" : "media.drop")}</p>
       <button
         type="button"
         onClick={() => input.current?.click()}
@@ -93,7 +125,7 @@ export function DropZone({
         ref={input}
         type="file"
         multiple
-        accept="image/jpeg,image/png,image/webp,image/avif,image/tiff,image/svg+xml,application/pdf,.geojson"
+        accept={imagesOnly ? IMAGE_ACCEPT : ANY_ACCEPT}
         className="hidden"
         onChange={(event) => {
           if (event.target.files) {

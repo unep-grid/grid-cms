@@ -34,6 +34,7 @@ import {
 import {
   LOCALE_NAMES,
   filePath,
+  parseFile,
   serialize,
   site,
   type Doc,
@@ -42,7 +43,7 @@ import {
 import { fillRoute } from "@fxi/gridstatic";
 import { formatDate, useI18n } from "@/lib/i18n";
 import { frontmatterBlock } from "@/lib/markdown";
-import { navigate, useLocation } from "@/lib/router";
+import { navigate, setNavigationGuard, useLocation } from "@/lib/router";
 import { fieldsOf, validate } from "@/lib/schema";
 import { useRepo } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -53,9 +54,17 @@ interface Draft {
   path: string;
   data: Record<string, unknown>;
   body: string;
-  /** Last saved version; undefined for a file not yet in git. */
+  /**
+   * The version this draft was started from; undefined for a new file. A
+   * dirty draft keeps it until saved, so a newer commit by someone else
+   * shows up as a conflict instead of being overwritten.
+   */
   base?: LocaleFile;
   dirty: boolean;
+  /** Bumped on every edit: tells a save which edits it actually contained. */
+  rev: number;
+  /** Saved while still being edited: adopt our own commit as the new base. */
+  rebase?: boolean;
 }
 
 function fromFile(file: LocaleFile): Draft {
@@ -67,6 +76,7 @@ function fromFile(file: LocaleFile): Draft {
     body: file.body,
     base: file,
     dirty: false,
+    rev: 0,
   };
 }
 
@@ -132,6 +142,7 @@ export function Editor({
   const [deleting, setDeleting] = useState(false);
   const [history, setHistory] = useState<CommitInfo[]>([]);
   const [editorVersion, setEditorVersion] = useState(0);
+  const [intent, setIntent] = useState<{ publish?: boolean }>({});
 
   // Sync drafts with the repo, keeping unsaved work.
   useEffect(() => {
@@ -142,12 +153,17 @@ export function Editor({
       const next: Record<string, Draft> = {};
       for (const [code, file] of Object.entries(doc?.files ?? {})) {
         const existing = current[code];
-        next[code] = existing?.dirty
-          ? { ...existing, base: file }
-          : fromFile(file);
+        if (!existing?.dirty) {
+          next[code] = fromFile(file);
+        } else if (existing.rebase) {
+          next[code] = { ...existing, base: file, rebase: false };
+        } else {
+          next[code] = existing;
+        }
       }
+      // Unsaved work survives even if the file vanished from the repo.
       for (const [code, draft] of Object.entries(current)) {
-        if (!next[code] && draft.dirty && !draft.base) {
+        if (!next[code] && draft.dirty) {
           next[code] = draft;
         }
       }
@@ -166,6 +182,7 @@ export function Editor({
           },
           body: "",
           dirty: true,
+          rev: 1,
         };
       }
       return next;
@@ -197,15 +214,28 @@ export function Editor({
     }
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    // In-app links and back/forward do not fire beforeunload.
+    setNavigationGuard(() => window.confirm(t("editor.leave")));
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      setNavigationGuard(undefined);
+    };
+  }, [dirty, t]);
 
   const update = useCallback(
     (change: Partial<Pick<Draft, "data" | "body">>) => {
       setDrafts((all) => {
         const draft = all[activeLocale];
         return draft
-          ? { ...all, [activeLocale]: { ...draft, ...change, dirty: true } }
+          ? {
+              ...all,
+              [activeLocale]: {
+                ...draft,
+                ...change,
+                dirty: true,
+                rev: draft.rev + 1,
+              },
+            }
           : all;
       });
     },
@@ -291,11 +321,17 @@ export function Editor({
       setDrafts((all) => {
         const next = { ...all };
         for (const draft of prepared) {
-          next[draft.locale] = { ...draft, dirty: false };
+          const now = all[draft.locale];
+          next[draft.locale] =
+            now && now.rev !== draft.rev
+              ? // Typed during the save: keep the newer text, rebased on our commit.
+                { ...now, rebase: true }
+              : { ...draft, dirty: false };
         }
         return next;
       });
       setConflict(undefined);
+      setIntent({});
       toast.success(options.publish ? t("build.building") : t("editor.saved"), {
         description: commit.message,
       });
@@ -306,6 +342,7 @@ export function Editor({
       watchBuild(commit.id);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
+        setIntent({ publish: options.publish });
         setConflict(error.body.paths ?? []);
       } else {
         toast.error(error instanceof Error ? error.message : String(error));
@@ -315,27 +352,38 @@ export function Editor({
     }
   };
 
+  /** Drop our version of the conflicting files and load the current ones. */
   const reloadTheirs = async () => {
-    await refresh();
+    const latest = await api.files("content");
     setDrafts((all) => {
       const next = { ...all };
       for (const path of conflict ?? []) {
         const draft = Object.values(next).find(
           (candidate) => candidate.path === path,
         );
-        if (draft) {
-          next[draft.locale] = { ...draft, dirty: false };
+        if (!draft) {
+          continue;
+        }
+        const theirs = latest.files.find((file) => file.path === path);
+        const parsed = theirs ? parseFile(theirs) : undefined;
+        if (parsed) {
+          next[draft.locale] = fromFile(parsed);
+        } else {
+          delete next[draft.locale];
         }
       }
       return next;
     });
     setConflict(undefined);
+    setIntent({});
     setEditorVersion((version) => version + 1);
+    await refresh();
   };
 
+  /** Save ours on top of theirs, with the same intent (save or publish). */
   const overwrite = async () => {
     const latest = await api.files("content");
-    await save({ force: latest.files });
+    await save({ ...intent, force: latest.files });
   };
 
   const addTranslation = (code: string) => {
@@ -349,6 +397,7 @@ export function Editor({
         data: { ...source.data, status: "draft", translationKey: docKey },
         body: source.body,
         dirty: true,
+        rev: 1,
       },
     }));
     setActive(code);

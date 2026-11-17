@@ -7,13 +7,34 @@ import {
 
 /** A minimal history router: a handful of routes do not need a library. */
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((listener) => listener());
+let current = typeof window !== "undefined" ? location.href : "";
+const notify = () => {
+  current = location.href;
+  listeners.forEach((listener) => listener());
+};
+
+/** Returns false to stay on the page (e.g. unsaved edits). */
+let guard: (() => boolean) | undefined;
+
+export function setNavigationGuard(next: (() => boolean) | undefined) {
+  guard = next;
+}
 
 if (typeof window !== "undefined") {
-  window.addEventListener("popstate", notify);
+  window.addEventListener("popstate", () => {
+    if (guard && !guard()) {
+      // Undo the browser's back/forward: put the page we stay on back.
+      history.pushState(null, "", current);
+      return;
+    }
+    notify();
+  });
 }
 
 export function navigate(to: string, options: { replace?: boolean } = {}) {
+  if (!options.replace && guard && !guard()) {
+    return;
+  }
   if (options.replace) {
     history.replaceState(null, "", to);
   } else {

@@ -25,11 +25,19 @@ import {
   Table,
   Undo2,
 } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { isImage, useUpload } from "@/components/MediaGrid";
 import { MediaPicker } from "@/components/MediaPicker";
 import { Button } from "@/components/ui/button";
 import { Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/overlays";
+import type { MediaEntry } from "@/lib/api";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { tidyMarkdown, unwrapSoftBreaks } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
@@ -283,7 +291,7 @@ function Toolbar({
         open={picking}
         onOpenChange={setPicking}
         locale={locale}
-        onPick={(entry, alt) => chain().setImage({ src: entry.src, alt }).run()}
+        onPick={(entry, text) => insertMedia(editor, entry, text)}
       />
       <Dialog
         open={linking !== undefined}
@@ -308,6 +316,28 @@ function Toolbar({
   );
 }
 
+/** Images become image nodes; PDF, GeoJSON and other files become links. */
+export function insertMedia(
+  editor: Editor,
+  entry: MediaEntry,
+  text: string,
+  at?: number,
+) {
+  const content = isImage(entry)
+    ? { type: "image", attrs: { src: entry.src, alt: text } }
+    : {
+        type: "text",
+        text: text || entry.name,
+        marks: [{ type: "link", attrs: { href: entry.src } }],
+      };
+  const chain = editor.chain().focus();
+  if (at === undefined) {
+    chain.insertContent(content).run();
+  } else {
+    chain.insertContentAt(at, content).run();
+  }
+}
+
 /**
  * Visual Markdown editor. `onChange` only fires on real edits, so opening a
  * file never rewrites it.
@@ -324,6 +354,31 @@ export function MarkdownEditor({
   const { t } = useI18n();
   const [source, setSource] = useState(false);
   const [text, setText] = useState(value);
+  const { upload } = useUpload();
+  /** Last markdown this editor reported, to tell our edits from outside ones. */
+  const emitted = useRef(value);
+  // Editor options are captured once: reach the latest upload through a ref.
+  const uploadRef = useRef(upload);
+  uploadRef.current = upload;
+  const editorRef = useRef<Editor | null>(null);
+
+  /** Dropped or pasted files: upload, then insert where they landed. */
+  const handleFiles = (files: FileList | undefined, at?: number) => {
+    if (!files || files.length === 0) {
+      return false;
+    }
+    void uploadRef.current(files).then((entries) => {
+      const current = editorRef.current;
+      if (!current) {
+        return;
+      }
+      for (const entry of [...entries].reverse()) {
+        insertMedia(current, entry, entry.alt[locale] ?? "", at);
+      }
+    });
+    return true;
+  };
+
   const editor = useEditor({
     extensions: createExtensions(t("editor.placeholder")),
     content: unwrapSoftBreaks(value),
@@ -335,10 +390,44 @@ export function MarkdownEditor({
         lang: locale,
         spellcheck: "true",
       },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved) {
+          return false;
+        }
+        const at = view.posAtCoords({
+          left: event.clientX,
+          top: event.clientY,
+        })?.pos;
+        if (handleFiles(event.dataTransfer?.files, at)) {
+          event.preventDefault();
+          return true;
+        }
+        return false;
+      },
+      handlePaste: (_view, event) => handleFiles(event.clipboardData?.files),
     },
-    onUpdate: ({ editor: current }) =>
-      onChange(tidyMarkdown(current.getMarkdown())),
+    onUpdate: ({ editor: current }) => {
+      const markdown = tidyMarkdown(current.getMarkdown());
+      emitted.current = markdown;
+      onChange(markdown);
+    },
   });
+
+  editorRef.current = editor;
+
+  // A body changed from outside (repo refresh, reload): show it without
+  // reporting an edit. Our own edits come back equal to `emitted`.
+  useEffect(() => {
+    if (!editor || value === emitted.current) {
+      return;
+    }
+    emitted.current = value;
+    setText(value);
+    editor.commands.setContent(unwrapSoftBreaks(value), {
+      contentType: "markdown",
+      emitUpdate: false,
+    });
+  }, [editor, value]);
 
   const toggleSource = () => {
     if (!editor) {
@@ -349,6 +438,7 @@ export function MarkdownEditor({
         contentType: "markdown",
         emitUpdate: false,
       });
+      emitted.current = text;
       onChange(text);
     } else {
       setText(tidyMarkdown(editor.getMarkdown()));
@@ -372,6 +462,7 @@ export function MarkdownEditor({
           value={text}
           onChange={(event) => {
             setText(event.target.value);
+            emitted.current = event.target.value;
             onChange(event.target.value);
           }}
           className="min-h-[420px] rounded-none rounded-b-xl border-0 font-mono text-[13px] leading-6 shadow-none focus-visible:ring-0"

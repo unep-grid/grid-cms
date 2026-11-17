@@ -194,27 +194,47 @@ export async function localRepo(dir: string, seed: string): Promise<Repo> {
         if (conflicts.length > 0) {
           throw new ConflictError(conflicts);
         }
-        for (const action of request.actions) {
-          const full = inside(action.path);
-          if (action.action === "delete") {
-            await rm(full);
-          } else {
-            await mkdir(dirname(full), { recursive: true });
-            await writeFile(full, action.content);
+        const paths = request.actions.map((action) => action.path);
+        try {
+          for (const action of request.actions) {
+            const full = inside(action.path);
+            if (action.action === "delete") {
+              await rm(full);
+            } else {
+              await mkdir(dirname(full), { recursive: true });
+              await writeFile(full, action.content);
+            }
           }
+          await git("add", "-A", "--", ...paths);
+          const { name, email } = request.author;
+          await git(
+            "-c",
+            `user.name=${name}`,
+            "-c",
+            `user.email=${email}`,
+            "commit",
+            "-q",
+            "-m",
+            request.message,
+          );
+        } catch (error) {
+          // All or nothing: put every touched path back to HEAD.
+          await git("reset", "-q", "HEAD", "--", ...paths).catch(
+            () => undefined,
+          );
+          for (const path of paths) {
+            const tracked = await git("cat-file", "-e", `HEAD:${path}`).then(
+              () => true,
+              () => false,
+            );
+            if (tracked) {
+              await git("checkout", "HEAD", "--", path);
+            } else {
+              await rm(inside(path), { force: true });
+            }
+          }
+          throw error;
         }
-        await git("add", "-A", "--", ...request.actions.map((a) => a.path));
-        const { name, email } = request.author;
-        await git(
-          "-c",
-          `user.name=${name}`,
-          "-c",
-          `user.email=${email}`,
-          "commit",
-          "-q",
-          "-m",
-          request.message,
-        );
         return parseLog((await git("log", "-1", `--format=${FORMAT}`)).trim());
       });
     },

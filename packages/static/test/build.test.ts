@@ -152,3 +152,37 @@ describe("helpers", () => {
     );
   });
 });
+
+describe("buildToDisk", () => {
+  it("keeps the previous output when the build has issues", async () => {
+    const { mkdtemp, cp, readFile, writeFile, rm } = await import(
+      "node:fs/promises"
+    );
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { buildToDisk } = await import("../src/node.ts");
+    const dir = await mkdtemp(join(tmpdir(), "gridstatic-"));
+    try {
+      await cp(join(root, "content"), join(dir, "content"), {
+        recursive: true,
+      });
+      const good = await buildToDisk(site, { root: dir, outDir: "dist" });
+      expect(good.issues).toEqual([]);
+      const live = await readFile(
+        join(dir, "dist/en/about/index.html"),
+        "utf8",
+      );
+      await writeFile(
+        join(dir, "content/pages/en/about.md"),
+        "---\nstatus: published\n---\nno title",
+      );
+      const bad = await buildToDisk(site, { root: dir, outDir: "dist" });
+      expect(bad.issues.length).toBeGreaterThan(0);
+      expect(
+        await readFile(join(dir, "dist/en/about/index.html"), "utf8"),
+      ).toBe(live);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

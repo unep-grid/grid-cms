@@ -1,4 +1,4 @@
-import { Monitor, Smartphone, Tablet } from "lucide-react";
+import { Monitor, RotateCcw, Smartphone, Tablet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { RepoFile } from "@/lib/api";
@@ -30,6 +30,7 @@ export function PreviewPane({
     useState<(typeof DEVICES)[number]["id"]>("desktop");
   const [html, setHtml] = useState("");
   const [issues, setIssues] = useState<string[]>([]);
+  const [frame, setFrame] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +65,16 @@ export function PreviewPane({
             {t("preview.note")}
           </p>
         </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="size-7"
+          onClick={() => setFrame((n) => n + 1)}
+          aria-label={t("preview.reload")}
+          title={t("preview.reload")}
+        >
+          <RotateCcw />
+        </Button>
         <div className="flex rounded-md border p-0.5">
           {DEVICES.map(({ id, icon: Icon }) => (
             <Button
@@ -89,6 +100,7 @@ export function PreviewPane({
       )}
       <div className="flex flex-1 justify-center overflow-auto bg-muted/60 p-3">
         <iframe
+          key={frame}
           title={t("preview.title")}
           sandbox=""
           referrerPolicy="no-referrer"

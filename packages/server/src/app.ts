@@ -259,9 +259,28 @@ export function createApp(deps: AppDeps) {
       if (action.path === MEDIA_MANIFEST) {
         return c.json({ error: "media.json is written by /api/media" }, 403);
       }
-      if ("content" in action && typeof action.content !== "string") {
-        return c.json({ error: "content must be a string" }, 400);
+      // Validate the full shape before anything touches the repo.
+      const raw = action as Partial<{
+        content: unknown;
+        lastCommitId: unknown;
+      }>;
+      if (action.action !== "delete" && typeof raw.content !== "string") {
+        return c.json(
+          { error: `content must be a string: ${action.path}` },
+          400,
+        );
       }
+      // No base commit means no conflict check: never accept that.
+      if (
+        action.action !== "create" &&
+        (typeof raw.lastCommitId !== "string" ||
+          !/^[0-9a-f]{7,64}$/.test(raw.lastCommitId))
+      ) {
+        return c.json({ error: `lastCommitId required: ${action.path}` }, 400);
+      }
+    }
+    if (new Set(actions.map((action) => action.path)).size !== actions.length) {
+      return c.json({ error: "each path may appear once" }, 400);
     }
     return commit(c, message, actions);
   });
@@ -335,11 +354,17 @@ export function createApp(deps: AppDeps) {
           },
           c.get("user").username,
         );
-        await updateManifest(c, `media: add ${entry.id}`, (entries) => [
-          entry,
-          ...entries.filter((existing) => existing.id !== entry.id),
-        ]);
-        return c.json(entry);
+        let stored = entry;
+        await updateManifest(c, `media: add ${entry.id}`, (entries) => {
+          // Same bytes, same name: keep the descriptions already written.
+          const previous = entries.find((existing) => existing.id === entry.id);
+          stored = previous ? { ...entry, alt: { ...previous.alt } } : entry;
+          return [
+            stored,
+            ...entries.filter((existing) => existing.id !== entry.id),
+          ];
+        });
+        return c.json(stored);
       } catch (error) {
         if (error instanceof UploadError) {
           return c.json({ error: error.message }, 415);
