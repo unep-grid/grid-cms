@@ -33,7 +33,8 @@ packages and commands.
   git repo seeded from `examples/site`; `npm run demo:reset` wipes it.
   Media go to S3 when `S3_KEY` is set, otherwise to an in-memory store.
 - S3 is Exoscale `ch-gva-2`, bucket `unepgrid-site`, prefix `demo/`. The key
-  can see other buckets (`mapx-*`, `bigproc-misc`): never write to them.
+  is limited to that bucket (checked 2026-11-17): other buckets and the
+  account-wide bucket listing return 403.
 - The Vite proxy uses `^/media/` (files), not `/media`, which is the editor's
   media page.
 - Site templates are Preact and need the `@jsxRuntime automatic` and
