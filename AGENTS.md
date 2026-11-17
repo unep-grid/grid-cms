@@ -24,6 +24,23 @@ packages and commands.
 - Commits send the base commit per file. A file changed since the base is a
   conflict (409), never a silent overwrite.
 
+## Dev and demo
+
+- `npm run dev` starts the server on :8787 (tsx watch), the editor on :5280
+  (Vite) and the built site on :8788. Port 5173 is left free for
+  grid-homepage.
+- Mock mode is the default. Content commits go to `.data/repo`, a real local
+  git repo seeded from `examples/site`; `npm run demo:reset` wipes it.
+  Media go to S3 when `S3_KEY` is set, otherwise to an in-memory store.
+- S3 is Exoscale `ch-gva-2`, bucket `unepgrid-site`, prefix `demo/`. The key
+  can see other buckets (`mapx-*`, `bigproc-misc`): never write to them.
+- The Vite proxy uses `^/media/` (files), not `/media`, which is the editor's
+  media page.
+- Site templates are Preact and need the `@jsxRuntime automatic` and
+  `@jsxImportSource preact` pragmas; the editor app is React.
+- Test the UI in a real browser: Tiptap Markdown round trips and React effect
+  loops do not show up in unit tests.
+
 ## Secrets
 
 - `.env` holds real credentials and is gitignored. `.env.demo` lists the

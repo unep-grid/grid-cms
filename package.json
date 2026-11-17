@@ -11,16 +11,20 @@
     "examples/*"
   ],
   "scripts": {
+    "dev": "concurrently -k -n server,cms -c blue,magenta \"npm run dev -w @fxi/gridcms-server\" \"npm run dev -w @fxi/gridcms\"",
+    "demo:reset": "rm -rf .data",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p packages/cms",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "quality": "npm run format:check && npm run lint && npm run typecheck",
-    "build:example": "npm run build -w examples/site"
+    "build:example": "npm run build -w examples/site",
+    "build": "npm run build -w @fxi/gridcms"
   },
   "devDependencies": {
     "@typescript-eslint/parser": "8.46.4",
+    "concurrently": "^10.0.6",
     "eslint": "9.39.5",
     "eslint-config-prettier": "10.1.8",
     "globals": "16.5.0",

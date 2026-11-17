@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Thin stateless server for gridcms: GitLab login, commit proxy, S3 media.",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "dev": "PUBLIC_URL=${PUBLIC_URL:-http://localhost:5280} tsx watch --env-file-if-exists=../../.env src/main.ts",
     "start": "tsx src/main.ts"
   },
   "dependencies": {

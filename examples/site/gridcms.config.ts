@@ -8,7 +8,10 @@ const news = defineCollection({
   schema: baseSchema.extend({
     summary: z.string().max(300).optional(),
     categories: z.array(z.string()).default([]),
-    image: z.string().optional(),
+    image: z
+      .string()
+      .optional()
+      .meta({ widget: "image", description: "Cover image" }),
   }),
   route: "/{locale}/news/{slug}/",
   template: ArticlePage,

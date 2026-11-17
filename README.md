@@ -1,52 +1,100 @@
 # gridcms
 
 A git-based CMS for static sites. Editors log in with GitLab, every save is a
-commit, and the site builds from Markdown with TSX templates.
+commit, and sites build from Markdown with TSX templates.
 
-| Package                               | Role                                                        | Status     |
-| ------------------------------------- | ----------------------------------------------------------- | ---------- |
-| `packages/static` (`@fxi/gridstatic`) | Renderer shared by CI and the editor's live preview         | v0, tested |
-| `packages/cms` (`@fxi/gridcms`)       | Editor app: React, shadcn/ui, Plate                         | planned    |
-| `packages/server`                     | Thin stateless server: GitLab login, commit proxy, S3 media | planned    |
-| `examples/site`                       | Example site, a stand-in for `unepgrid.static`              | fixture    |
+| Package                                   | Role                                                        |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `packages/static` (`@fxi/gridstatic`)     | Renderer shared by CI and the editor's live preview         |
+| `packages/server` (`@fxi/gridcms-server`) | Thin stateless server: GitLab login, commit proxy, S3 media |
+| `packages/cms` (`@fxi/gridcms`)           | Editor app: React, shadcn-style UI, Tiptap Markdown editor  |
+| `examples/site`                           | Example site, a stand-in for `unepgrid.static`              |
+
+## Demo
 
 ```bash
 npm install
-npm test                 # vitest
-npm run quality          # prettier, eslint, tsc
-npm run build:example    # examples/site/dist
+cp .env.demo .env        # set S3_KEY / S3_SECRET (optional: memory store without)
+npm run dev
+```
+
+| URL                   | What                                                    |
+| --------------------- | ------------------------------------------------------- |
+| http://localhost:5280 | Editor (Vite, hot reload)                               |
+| http://localhost:8787 | Server API (tsx watch)                                  |
+| http://localhost:8788 | Built site, rebuilt after each commit (stand-in for CI) |
+
+The demo runs in **mock mode**:
+
+- **Sign-in:** a fake GitLab page offers test accounts. Alice and Léo can
+  edit; Eve is outside the editors group and is refused.
+- **Content:** commits go to a real local git repo at `.data/repo`, seeded
+  from `examples/site`. Inspect it with
+  `git -C .data/repo log --format='%an | %s'`.
+- **Media:** files go to the S3 bucket under `S3_PREFIX` (default `demo/`).
+
+`npm run demo:reset` deletes `.data` to start over.
+
+Try the full flow:
+
+1. Sign in as Alice.
+2. Create a news entry and add its French translation, watching the live
+   preview.
+3. Upload a large photo on the Media page. It is shrunk in the browser, then
+   converted to WebP with responsive sizes on the server.
+4. Insert the photo into the article, then publish. The badge goes from
+   Publishing to Live, and the page appears on :8788.
+5. Edit a file behind the editor's back (`git -C .data/repo commit …`), then
+   save in the editor: you get a conflict dialog, not an overwrite.
+
+## Commands
+
+```bash
+npm test                 # vitest: renderer, server, markdown
+npm run quality          # prettier, eslint, tsc (server/static + cms)
+npm run build            # editor production bundle (packages/cms/dist)
+npm run build:example    # examples/site/dist with the gridstatic CLI
 ```
 
 Requires Node 22+ and npm 11+.
 
 ## Sites
 
-A site holds `gridcms.config.ts`, its `templates/*.tsx` and
-`content/<collection>/<locale>/<slug>.md`:
+A site holds `gridcms.config.ts`, its `templates/*.tsx` (Preact, with a
+`@jsxImportSource preact` pragma) and `content/<collection>/<locale>/<slug>.md`:
 
 ```ts
 const news = defineCollection({
   dir: "content/news",
   label: { en: "News", fr: "Actualités" },
-  schema: baseSchema.extend({ summary: z.string().optional() }),
+  schema: baseSchema.extend({
+    summary: z.string().max(300).optional(),
+    image: z.string().optional().meta({ widget: "image" }),
+  }),
   route: "/{locale}/news/{slug}/",
   template: ArticlePage,
   index: { route: "/{locale}/news/", template: NewsIndex },
 });
-export default defineConfig({ locales: ["en", "fr"], defaultLocale: "en", collections: { news }, ... });
 ```
 
-Build it with `gridstatic build [--root .] [--out dist] [--drafts]`. The command exits 1 when any
-file has an issue.
+- **Forms:** the editor builds its forms from the zod schemas.
+- **Preview:** the editor bundles the site's own templates, so the preview
+  matches the build exactly. Point `GRIDCMS_SITE` at another site folder to
+  edit that site instead.
+- **Build:** `gridstatic build [--root .] [--out dist] [--drafts]`. It exits
+  with code 1 when any file has an issue.
 
 ## Rules
 
-- **Frontmatter:** `title` and `status` (`draft` | `published`, default `draft`); `date` and
-  `translationKey` are optional. Translations are linked by `translationKey`, otherwise by the
-  same slug.
-- **Drafts** are left out of the build. Only `--drafts`, meant for the preview, renders them.
-- **Markdown** is GFM. Raw HTML is dropped and the output is sanitized, so content cannot inject
-  scripts.
-- **Browser safety:** `@fxi/gridstatic` (the `.` export) and site templates must also run in the
-  browser. ESLint bans `fs`, `path` and `sharp` there; Node code lives in
-  `@fxi/gridstatic/node`.
+- **Frontmatter:** `title` and `status` (`draft` | `published`) are required.
+  `date` and `translationKey` (which links translations) are optional.
+- **Drafts** never reach the built site.
+- **Markdown** is GFM. Raw HTML is dropped and the output is sanitized.
+- **Clean saves:** saving keeps unchanged frontmatter byte for byte and
+  normalizes soft wraps, so diffs stay small.
+- **Server writes:** only `content/**` and `media.json` can be written, and
+  only with a session cookie plus the `X-GridCMS` header. A file changed since
+  you opened it returns 409.
+- **GitLab mode** (`GRIDCMS_MODE=gitlab`) uses a confidential OAuth app and a
+  project access token. See `.env.demo`. It has not yet been tested against a
+  real instance.

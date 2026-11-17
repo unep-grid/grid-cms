@@ -1,0 +1,97 @@
+import { useEffect, useState } from "react";
+import { Toaster } from "sonner";
+import { AppShell } from "./components/AppShell";
+import { api, setUnauthenticatedHandler, type User } from "./lib/api";
+import { match, navigate, useLocation } from "./lib/router";
+import { RepoProvider, useTheme } from "./lib/store";
+import { ContentList } from "./pages/ContentList";
+import { Dashboard } from "./pages/Dashboard";
+import { Editor } from "./pages/Editor";
+import { Login } from "./pages/Login";
+import { MediaLibrary } from "./pages/MediaLibrary";
+
+type Auth =
+  | { state: "loading" }
+  | { state: "out" }
+  | { state: "in"; user: User; mode: string };
+
+export function App() {
+  const [auth, setAuth] = useState<Auth>({ state: "loading" });
+  const location = useLocation();
+  const { dark } = useTheme();
+
+  useEffect(() => {
+    setUnauthenticatedHandler(() => setAuth({ state: "out" }));
+    api.me().then(
+      ({ user, mode }) => setAuth({ state: "in", user, mode }),
+      () => setAuth({ state: "out" }),
+    );
+  }, []);
+
+  useEffect(() => {
+    if (auth.state === "out" && location.pathname !== "/login") {
+      navigate(`/login${location.search}`, { replace: true });
+    }
+    if (auth.state === "in" && location.pathname === "/login") {
+      navigate("/", { replace: true });
+    }
+  }, [auth.state, location.pathname, location.search]);
+
+  const toaster = (
+    <Toaster
+      theme={dark ? "dark" : "light"}
+      position="bottom-right"
+      richColors
+    />
+  );
+
+  if (auth.state === "loading") {
+    return null;
+  }
+  if (auth.state === "out") {
+    return (
+      <>
+        <Login error={location.searchParams.get("error")} />
+        {toaster}
+      </>
+    );
+  }
+
+  const path = location.pathname;
+  let page;
+  let params: Record<string, string> | undefined;
+  if ((params = match("/content/:collection/:key", path))) {
+    page = (
+      <Editor
+        key={`${params.collection}/${params.key}`}
+        collection={params.collection ?? ""}
+        docKey={params.key ?? ""}
+      />
+    );
+  } else if ((params = match("/content/:collection", path))) {
+    page = (
+      <ContentList
+        key={params.collection}
+        collection={params.collection ?? ""}
+      />
+    );
+  } else if (match("/media", path)) {
+    page = <MediaLibrary />;
+  } else {
+    page = <Dashboard />;
+  }
+
+  return (
+    <RepoProvider user={auth.user} mode={auth.mode}>
+      <AppShell
+        onSignOut={async () => {
+          await api.logout().catch(() => undefined);
+          setAuth({ state: "out" });
+        }}
+      >
+        {page}
+      </AppShell>
+      {toaster}
+    </RepoProvider>
+  );
+}

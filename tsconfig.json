@@ -17,6 +17,7 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
+  "exclude": ["packages/cms"],
   "include": [
     "packages/*/src",
     "packages/*/test",
