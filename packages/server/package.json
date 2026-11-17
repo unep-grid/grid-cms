@@ -1,0 +1,22 @@
+{
+  "name": "@fxi/gridcms-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Thin stateless server for gridcms: GitLab login, commit proxy, S3 media.",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1161.0",
+    "@fxi/gridstatic": "*",
+    "@hono/node-server": "2.1.6",
+    "hono": "4.13.16",
+    "sharp": "0.35.5",
+    "tsx": "^4.20.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1"
+  }
+}

@@ -1,3 +1,5 @@
+/** @jsxRuntime automatic */
+/** @jsxImportSource preact */
 import type { BaseData, EntryTemplate, ListTemplate } from "@fxi/gridstatic";
 import { Layout, formatDate } from "./layout.tsx";
 
