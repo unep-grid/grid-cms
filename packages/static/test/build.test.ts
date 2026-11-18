@@ -27,15 +27,21 @@ describe("build (example site)", async () => {
   it("renders entries, indexes, redirect and sitemap", () => {
     expect([...result.pages.keys()].sort()).toEqual([
       "en/about/index.html",
+      "en/index.html",
       "en/news/el-nino-returns/index.html",
       "en/news/index.html",
+      "en/stories/2026-11-planet/index.html",
+      "en/stories/index.html",
       "fr/about/index.html",
+      "fr/index.html",
       "fr/news/index.html",
       "fr/news/le-retour-d-el-nino/index.html",
+      "fr/stories/2026-11-planet/index.html",
+      "fr/stories/index.html",
       "index.html",
       "sitemap.xml",
     ]);
-    expect(page("index.html")).toContain('url=/en/news/"');
+    expect(page("index.html")).toContain('url=/en/"');
     expect(page("sitemap.xml")).toContain(
       "<loc>https://next.unepgrid.ch/fr/news/le-retour-d-el-nino/</loc>",
     );
@@ -73,6 +79,60 @@ describe("build (example site)", async () => {
 
   it("matches the article snapshot", () => {
     expect(page("en/news/el-nino-returns/index.html")).toMatchSnapshot();
+  });
+
+  it("renders an embedded story as static HTML plus the island", () => {
+    const home = page("fr/index.html");
+    // The island marker, its folder and the boot script.
+    expect(home).toContain('data-island="story"');
+    expect(home).toContain('data-src="/stories/2026-11-planet/"');
+    expect(home).toContain('<script type="module" src="/islands/boot.js">');
+    // Prelude: no number, the page heading. Then numbered scenes.
+    expect(home).toMatch(/class="story-scene is-prelude" id="home"><h1>/);
+    expect(home).toMatch(
+      /id="el_nino"><p class="story-kicker"><span class="story-number">01<\/span>/,
+    );
+    // French text, and every scene id as an anchor.
+    expect(home).toContain("Un El Niño puissant est en cours");
+    for (const id of ["home", "el_nino", "walker", "ozone"]) {
+      expect(home).toContain(`id="${id}"`);
+    }
+    // A standard page has no island.
+    expect(page("en/about/index.html")).not.toContain("data-island");
+  });
+
+  it("ships the files of published stories only", () => {
+    expect(site.assets?.(result.entries)).toEqual([
+      "stories/2026-11-planet",
+      "stories/2026-11-planet",
+      "stories/2026-11-planet",
+      "stories/2026-11-planet",
+    ]);
+    const drafts = result.entries.map((entry) => ({
+      ...entry,
+      extra: undefined,
+    }));
+    expect(site.assets?.(drafts)).toEqual([]);
+  });
+});
+
+describe("stories", () => {
+  it("reports a broken story without rendering its page", async () => {
+    const source = memorySource(
+      {
+        "content/pages/en/broken.md":
+          "---\ntitle: Broken\nstatus: published\nstory: missing\n---\n",
+      },
+      fsSource(root),
+    );
+    const { issues, pages } = await build(site, source);
+    expect(issues).toEqual([
+      expect.objectContaining({
+        path: "content/pages/en/broken.md",
+        message: expect.stringMatching(/stories\/missing\/story.json/),
+      }),
+    ]);
+    expect(pages.has("en/broken/index.html")).toBe(false);
   });
 });
 
@@ -163,11 +223,14 @@ describe("buildToDisk", () => {
     const { buildToDisk } = await import("../src/node.ts");
     const dir = await mkdtemp(join(tmpdir(), "gridstatic-"));
     try {
-      await cp(join(root, "content"), join(dir, "content"), {
-        recursive: true,
-      });
+      for (const folder of ["content", "stories"]) {
+        await cp(join(root, folder), join(dir, folder), { recursive: true });
+      }
       const good = await buildToDisk(site, { root: dir, outDir: "dist" });
       expect(good.issues).toEqual([]);
+      // The published story's files ship with the pages.
+      await readFile(join(dir, "dist/stories/2026-11-planet/story.json"));
+      await readFile(join(dir, "dist/stories/2026-11-planet/data/nino.json"));
       const live = await readFile(
         join(dir, "dist/en/about/index.html"),
         "utf8",

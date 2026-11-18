@@ -2,6 +2,7 @@
 export { baseSchema, defineCollection, defineConfig } from "./config.ts";
 export type {
   BaseData,
+  LoadContext,
   CollectionConfig,
   Entry,
   EntryTemplate,

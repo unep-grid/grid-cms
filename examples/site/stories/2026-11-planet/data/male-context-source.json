@@ -1,0 +1,43 @@
+{
+  "source": "https://download.geofabrik.de/asia/maldives-261102.osm.pbf",
+  "timestamp": "2026-11-02T21:21:26Z",
+  "sha256": "98fda0e300b1a7d2d7a34c65d9d9be6abd3f2f278ce1f735cfbaa881c8a9095b",
+  "bbox": [73.3, 4.05, 73.65, 4.45],
+  "simplificationMetres": 2,
+  "coordinateDecimals": 5,
+  "attribution": "© OpenStreetMap contributors",
+  "license": "https://www.openstreetmap.org/copyright",
+  "coastlines": 123,
+  "labels": [
+    {
+      "name": "Malé",
+      "osmId": "n3385374395",
+      "coordinates": [73.51074, 4.17799],
+      "labelAt": [73.518, 4.154]
+    },
+    {
+      "name": "Hulhumalé",
+      "osmId": "n2334944290",
+      "coordinates": [73.53851, 4.21394],
+      "labelAt": [73.545, 4.245]
+    },
+    {
+      "name": "Vilimale’",
+      "osmId": "w19882190",
+      "coordinates": [73.48535, 4.1735],
+      "labelAt": [73.481, 4.154]
+    },
+    {
+      "name": "Gulhifalhu",
+      "osmId": "w1067643669",
+      "coordinates": [73.46653, 4.17991],
+      "labelAt": [73.468, 4.2]
+    },
+    {
+      "name": "Thilafushi",
+      "osmId": "w602730308",
+      "coordinates": [73.43177, 4.18337],
+      "labelAt": [73.411, 4.175]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "source": "https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/ibtracs.EP.list.v04r01.csv",
+  "version": "IBTrACS v04r01",
+  "sid": "2026261N07257",
+  "name": "POLO",
+  "trackType": ["PROVISIONAL"],
+  "sha256": "e1822a9902a12e1fdac04407b90ac766225484a9b6dd68c3b1d8efeadd666c2c",
+  "accessedAt": "2026-11-11",
+  "points": 74,
+  "first": "2026-09-20T18:00:00Z",
+  "last": "2026-09-29T21:00:00Z",
+  "peak": {
+    "time": "2026-09-22T18:00:00Z",
+    "windKt": 155,
+    "pressureHPa": 892
+  }
+}

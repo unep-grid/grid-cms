@@ -103,8 +103,26 @@ export async function loadEntries(
     }
   }
 
-  linkTranslations(entries, issues);
-  return { entries: sortEntries(site, entries), issues };
+  // Extra data (e.g. an embedded story): an entry whose load fails is
+  // reported and left out, so it never renders half-built.
+  const context = { site, read: (path: string) => source.read(path) };
+  const loaded: Entry[] = [];
+  for (const entry of entries) {
+    const load = site.collections[entry.collection]?.load;
+    if (!load) {
+      loaded.push(entry);
+      continue;
+    }
+    try {
+      entry.extra = await load(entry, context);
+      loaded.push(entry);
+    } catch (error) {
+      issues.push({ path: entry.path, message: (error as Error).message });
+    }
+  }
+
+  linkTranslations(loaded, issues);
+  return { entries: sortEntries(site, loaded), issues };
 }
 
 function linkTranslations(entries: Entry[], issues: BuildIssue[]): void {

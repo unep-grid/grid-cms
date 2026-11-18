@@ -27,6 +27,15 @@ export interface Entry<D extends BaseData = BaseData> {
   html: string;
   /** Other locales of the same entry, by locale. */
   translations: Record<string, string>;
+  /** What the collection's `load` returned for this entry, if any. */
+  extra?: unknown;
+}
+
+/** What a collection's `load` can read. */
+export interface LoadContext {
+  site: SiteConfig;
+  /** Repo-relative text file, e.g. `stories/el-nino/story.json`. */
+  read(path: string): Promise<string>;
 }
 
 export interface PageContext {
@@ -60,6 +69,12 @@ export interface CollectionConfig<
   index?: { route: string; template: ListTemplate<z.infer<S>> };
   /** Newest first by `date`, unless false. */
   sortByDate?: boolean;
+  /**
+   * Extra data for an entry, beyond its Markdown (e.g. the story it
+   * embeds), set as `entry.extra` before rendering. A throw is reported as
+   * an issue of the entry, and the entry is not rendered.
+   */
+  load?: (entry: Entry<z.infer<S>>, context: LoadContext) => Promise<unknown>;
 }
 
 export interface SiteConfig {
@@ -73,6 +88,11 @@ export interface SiteConfig {
   home?: string;
   /** Static files copied verbatim into the output (CI only). */
   publicDir?: string;
+  /**
+   * Repo-relative folders to publish with the pages, from the published
+   * entries only: drafts never leak their files. CI only.
+   */
+  assets?: (entries: Entry[]) => string[];
 }
 
 export function defineCollection<S extends z.ZodType<BaseData>>(

@@ -154,3 +154,81 @@ time {
   margin: 0.35rem 0 0;
   color: var(--muted);
 }
+
+/* ---- stories -------------------------------------------------------- */
+
+/* A page with a story: the live story takes the full width. */
+main.has-story {
+  max-width: none;
+  padding: 0;
+}
+
+main.has-story > .prose {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2rem clamp(1rem, 4vw, 2.5rem) 4rem;
+}
+
+/* The static story: what visitors read without JS, WebGL2 or with reduced
+   motion. Scenes in one readable column. */
+.story-static {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2.5rem clamp(1rem, 4vw, 2.5rem) 4rem;
+}
+
+.story-scene {
+  padding: 2rem 0;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 1rem;
+}
+
+.story-scene.is-prelude {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.story-kicker {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.story-number {
+  color: var(--accent);
+}
+
+.story-scene h2 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  line-height: 1.2;
+}
+
+.story-scene figure {
+  margin: 1.5rem 0;
+}
+
+.story-scene figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.6rem;
+}
+
+.story-scene figcaption,
+.story-note,
+.story-sources {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* The live story: the static one hides once it mounts. */
+.story.is-live .story-static[hidden] {
+  display: none;
+}

@@ -3,12 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "gridstatic build",
+    "build:islands": "vite build --config islands/vite.config.ts",
+    "build": "npm run build:islands && gridstatic build --public dist-islands",
     "build:drafts": "gridstatic build --drafts"
   },
   "dependencies": {
     "@fxi/gridstatic": "*",
     "preact": "^10.27.2",
-    "zod": "^4.1.12"
+    "zod": "^4.1.12",
+    "@fxi/story": "file:../../../story",
+    "@fxi/projversor": "file:../../../projversor",
+    "@fxi/zartigl": "^0.16.2"
   }
 }

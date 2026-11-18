@@ -22,6 +22,7 @@
     "packages/*/src",
     "packages/*/test",
     "examples/*/*.ts",
-    "examples/*/templates"
+    "examples/*/templates",
+    "examples/*/islands"
   ]
 }

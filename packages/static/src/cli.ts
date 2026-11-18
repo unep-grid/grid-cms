@@ -6,7 +6,7 @@ import { tsImport } from "tsx/esm/api";
 import type { SiteConfig } from "./config.ts";
 import { buildToDisk } from "./node.ts";
 
-const USAGE = `gridstatic build [--root .] [--config gridcms.config.ts] [--out dist] [--drafts]`;
+const USAGE = `gridstatic build [--root .] [--config gridcms.config.ts] [--out dist] [--public dir]... [--drafts]`;
 
 async function main(): Promise<number> {
   const { positionals, values } = parseArgs({
@@ -15,6 +15,7 @@ async function main(): Promise<number> {
       root: { type: "string", default: "." },
       config: { type: "string", default: "gridcms.config.ts" },
       out: { type: "string", default: "dist" },
+      public: { type: "string", multiple: true, default: [] },
       drafts: { type: "boolean", default: false },
     },
   });
@@ -35,6 +36,7 @@ async function main(): Promise<number> {
   const result = await buildToDisk(module.default, {
     root,
     outDir: values.out,
+    publicDirs: values.public.map((dir) => resolve(root, dir)),
     drafts: values.drafts,
   });
   for (const issue of result.issues) {

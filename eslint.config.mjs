@@ -14,7 +14,7 @@ const nodeOnly = [
 
 /** @type {import("eslint").Linter.Config[]} */
 export default [
-  { ignores: ["**/dist/", "**/node_modules/"] },
+  { ignores: ["**/dist/", "**/dist-islands/", "**/node_modules/", ".data/"] },
   prettier,
   {
     files: ["**/*.{js,mjs,ts,tsx}"],

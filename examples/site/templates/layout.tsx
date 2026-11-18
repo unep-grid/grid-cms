@@ -5,19 +5,26 @@ import type { PageContext } from "@fxi/gridstatic";
 
 const NAV: Record<string, { href: string; label: string }[]> = {
   en: [
+    { href: "/en/stories/", label: "Stories" },
     { href: "/en/news/", label: "News" },
     { href: "/en/about/", label: "About" },
   ],
   fr: [
+    { href: "/fr/stories/", label: "Stories" },
     { href: "/fr/news/", label: "Actualités" },
     { href: "/fr/about/", label: "À propos" },
   ],
 };
 
 export function Layout(
-  props: PageContext & { title: string; children: ComponentChildren },
+  props: PageContext & {
+    title: string;
+    children: ComponentChildren;
+    /** The page embeds a story: full width, and the island script. */
+    story?: boolean;
+  },
 ) {
-  const { site, locale, alternates, title, children } = props;
+  const { site, locale, alternates, title, children, story } = props;
   const siteTitle = site.title[locale] ?? site.title[site.defaultLocale];
   return (
     <html lang={locale}>
@@ -29,6 +36,7 @@ export function Layout(
           <link rel="alternate" hreflang={lang} href={href} />
         ))}
         <link rel="stylesheet" href="/site.css" />
+        {story && <script type="module" src="/islands/boot.js" />}
       </head>
       <body>
         <header class="site-header">
@@ -48,7 +56,7 @@ export function Layout(
             ))}
           </nav>
         </header>
-        <main>{children}</main>
+        <main class={story ? "has-story" : undefined}>{children}</main>
       </body>
     </html>
   );

@@ -1,0 +1,1253 @@
+{
+  "schemaVersion": 1,
+  "defaultLocale": "en",
+  "fallbackLocales": ["fr"],
+  "title": {
+    "en": "Watching the planet move",
+    "fr": "Regarder la planète bouger"
+  },
+  "themes": {
+    "home": {
+      "background": "#030409",
+      "foreground": "#f2f1ee",
+      "muted": "#8b8f9c",
+      "accent": "#fdb42f",
+      "accentSoft": "rgba(253, 180, 47, 0.18)",
+      "surface": "rgba(3, 4, 9, 0.72)"
+    },
+    "nino": {
+      "background": "#030409",
+      "foreground": "#eef2ea",
+      "muted": "#93a39a",
+      "accent": "#fde725",
+      "accentSoft": "rgba(253, 231, 37, 0.18)",
+      "surface": "rgba(3, 6, 8, 0.72)"
+    },
+    "heat": {
+      "background": "#030409",
+      "foreground": "#f4ece8",
+      "muted": "#a8928b",
+      "accent": "#ff6b5c",
+      "accentSoft": "rgba(255, 107, 92, 0.18)",
+      "surface": "rgba(9, 4, 4, 0.72)"
+    },
+    "ice": {
+      "background": "#030409",
+      "foreground": "#eef4f8",
+      "muted": "#8b99a8",
+      "accent": "#9fd8ff",
+      "accentSoft": "rgba(159, 216, 255, 0.18)",
+      "surface": "rgba(3, 5, 9, 0.72)"
+    },
+    "fire": {
+      "background": "#030409",
+      "foreground": "#f4ece6",
+      "muted": "#a8968b",
+      "accent": "#ff8a3d",
+      "accentSoft": "rgba(255, 138, 61, 0.18)",
+      "surface": "rgba(9, 5, 3, 0.72)"
+    },
+    "ozone": {
+      "background": "#030409",
+      "foreground": "#f1eef6",
+      "muted": "#988fa8",
+      "accent": "#e66cd0",
+      "accentSoft": "rgba(230, 108, 208, 0.18)",
+      "surface": "rgba(6, 3, 9, 0.72)"
+    },
+    "sand": {
+      "background": "#030409",
+      "foreground": "#f4eee3",
+      "muted": "#aa9c84",
+      "accent": "#e8c58a",
+      "accentSoft": "rgba(232, 197, 138, 0.18)",
+      "surface": "rgba(9, 7, 4, 0.72)"
+    },
+    "forest": {
+      "background": "#030409",
+      "foreground": "#f5eef8",
+      "muted": "#aa91b5",
+      "accent": "#fdb42f",
+      "accentSoft": "rgba(253, 180, 47, 0.18)",
+      "surface": "rgba(12, 4, 18, 0.72)"
+    },
+    "storm": {
+      "background": "#030409",
+      "foreground": "#eef3f6",
+      "muted": "#8fa0aa",
+      "accent": "#7fd3e6",
+      "accentSoft": "rgba(127, 211, 230, 0.18)",
+      "surface": "rgba(3, 6, 9, 0.72)"
+    }
+  },
+  "scenes": [
+    {
+      "id": "home",
+      "name": {
+        "en": "GRID",
+        "fr": "GRID"
+      },
+      "theme": "home",
+      "layout": "left",
+      "blocks": [
+        {
+          "id": "home-view",
+          "type": "view",
+          "slot": "stage",
+          "view": "home-currents",
+          "presentation": "background"
+        },
+        {
+          "id": "home-copy",
+          "type": "copy",
+          "slot": "copy",
+          "heading": {
+            "en": "Data analytics for the planet",
+            "fr": "L’analyse de données au service de la planète"
+          },
+          "text": {
+            "en": "GRID-Geneva is a data and analytics centre established by the United Nations Environment Programme (UNEP) in 1985. With a team of 20 environmental data scientists, we transform trusted data into actionable information and knowledge to support decision-making on environmental and social issues. We use the latest technologies to create open-source platforms for UNEP, WMO and UNDP, and work with a wide range of UN agencies, governments and environmental conventions, as well as many data providers.",
+            "fr": "GRID-Genève est un centre de données et d’analyse créé en 1985 par le Programme des Nations Unies pour l’environnement (PNUE). Avec une équipe de 20 scientifiques des données environnementales, nous transformons des données fiables en informations et en connaissances utiles à la décision sur les enjeux environnementaux et sociaux. Nous mettons les technologies les plus récentes au service de plateformes open source pour le PNUE, l’OMM et le PNUD, et collaborons avec de nombreuses agences de l’ONU, des gouvernements et des conventions environnementales, ainsi qu’avec de nombreux fournisseurs de données."
+          },
+          "references": [
+            {
+              "label": {
+                "en": "About GRID-Geneva",
+                "fr": "À propos du GRID-Genève"
+              },
+              "url": "https://unepgrid.ch/en/about-us/grid"
+            }
+          ]
+        },
+        {
+          "id": "home-partners",
+          "type": "widget",
+          "slot": "copy",
+          "widget": "logos",
+          "config": {
+            "label": {
+              "en": "Partners",
+              "fr": "Partenaires"
+            },
+            "items": [
+              {
+                "src": "logos/unep.svg",
+                "alt": {
+                  "en": "UN Environment Programme",
+                  "fr": "Programme des Nations Unies pour l’environnement"
+                },
+                "href": "https://www.unep.org/"
+              },
+              {
+                "src": "logos/swiss-confederation.svg",
+                "alt": {
+                  "en": "Swiss Confederation",
+                  "fr": "Confédération suisse"
+                },
+                "href": "https://www.bafu.admin.ch/",
+                "scale": 1.25
+              },
+              {
+                "src": "logos/unige.svg",
+                "alt": {
+                  "en": "University of Geneva",
+                  "fr": "Université de Genève"
+                },
+                "href": "https://www.unige.ch/"
+              }
+            ]
+          }
+        },
+        {
+          "id": "home-numbers",
+          "type": "widget",
+          "slot": "analysis",
+          "widget": "key-numbers",
+          "config": {
+            "labels": {
+              "open": {
+                "en": "Open the chart",
+                "fr": "Ouvrir le graphique"
+              },
+              "close": {
+                "en": "Close",
+                "fr": "Fermer"
+              },
+              "source": {
+                "en": "Source:",
+                "fr": "Source :"
+              },
+              "more": {
+                "en": "Full interactive chart",
+                "fr": "Graphique interactif complet"
+              }
+            },
+            "items": [
+              {
+                "series": "co2-concentration",
+                "csv": "https://graphs.unepgrid.ch/graph_global_co2_concentration.csv",
+                "label": {
+                  "en": "Atmospheric CO₂",
+                  "fr": "CO₂ atmosphérique"
+                },
+                "unit": {
+                  "en": "ppm",
+                  "fr": "ppm"
+                },
+                "digits": 1,
+                "from": 1958,
+                "basis": {
+                  "en": "12-month mean",
+                  "fr": "moyenne sur 12 mois"
+                },
+                "description": {
+                  "en": "Carbon dioxide measured at Mauna Loa, Hawaii, in parts per million. The thin line shows monthly means, with the seasonal cycle of plant growth in the Northern Hemisphere; the thick line and the headline value are the mean of the last 12 months, which removes that cycle.",
+                  "fr": "Dioxyde de carbone mesuré à Mauna Loa, Hawaï, en parties par million. La ligne fine montre les moyennes mensuelles, avec le cycle saisonnier de la végétation de l’hémisphère Nord ; la ligne épaisse et la valeur affichée sont la moyenne des 12 derniers mois, qui retire ce cycle."
+                },
+                "source": {
+                  "label": {
+                    "en": "NOAA Global Monitoring Laboratory",
+                    "fr": "NOAA Global Monitoring Laboratory"
+                  },
+                  "url": "https://gml.noaa.gov/ccgg/trends/"
+                },
+                "more": "https://graphs.unepgrid.ch/graph_global_co2_concentration.php"
+              },
+              {
+                "series": "co2-growth",
+                "csv": "https://graphs.unepgrid.ch/graph_global_co2_concentration_3.csv",
+                "label": {
+                  "en": "CO₂ growth",
+                  "fr": "Hausse du CO₂"
+                },
+                "unit": {
+                  "en": "ppm/yr",
+                  "fr": "ppm/an"
+                },
+                "digits": 2,
+                "from": 1960,
+                "basis": {
+                  "en": "annual increase",
+                  "fr": "hausse annuelle"
+                },
+                "description": {
+                  "en": "Yearly increase of CO₂ at Mauna Loa, in parts per million per year. It varies a lot from one year to the next, mostly with El Niño and La Niña, which change how much carbon land and ocean take up. The line is the 10-year mean.",
+                  "fr": "Hausse annuelle du CO₂ à Mauna Loa, en parties par million par an. Elle varie beaucoup d’une année à l’autre, surtout avec El Niño et La Niña, qui modifient la quantité de carbone absorbée par les terres et l’océan. La ligne est la moyenne sur 10 ans."
+                },
+                "source": {
+                  "label": {
+                    "en": "NOAA Global Monitoring Laboratory",
+                    "fr": "NOAA Global Monitoring Laboratory"
+                  },
+                  "url": "https://gml.noaa.gov/ccgg/trends/gr.html"
+                },
+                "more": "https://graphs.unepgrid.ch/graph_global_co2_concentration_3.php"
+              },
+              {
+                "series": "temperature-annual-nasa",
+                "csv": "https://graphs.unepgrid.ch/graph_global_temperatures.csv",
+                "label": {
+                  "en": "Global temperature",
+                  "fr": "Température mondiale"
+                },
+                "unit": {
+                  "en": "°C",
+                  "fr": "°C"
+                },
+                "digits": 2,
+                "signed": true,
+                "from": 1880,
+                "basis": {
+                  "en": "vs 1881–1920",
+                  "fr": "vs 1881-1920"
+                },
+                "description": {
+                  "en": "Yearly global surface temperature (NASA GISTEMP v4), as the difference from its 1881–1920 mean. This early reference is close to, but not the same as, the 1850–1900 pre-industrial reference of the IPCC and the Paris Agreement.",
+                  "fr": "Température moyenne annuelle à la surface du globe (NASA GISTEMP v4), en écart à sa moyenne 1881-1920. Cette référence ancienne est proche de la référence préindustrielle 1850-1900 du GIEC et de l’Accord de Paris, sans lui être identique."
+                },
+                "source": {
+                  "label": {
+                    "en": "NASA GISS",
+                    "fr": "NASA GISS"
+                  },
+                  "url": "https://data.giss.nasa.gov/gistemp/"
+                },
+                "more": "https://graphs.unepgrid.ch/graph_global_temperatures.php"
+              },
+              {
+                "series": "temperature-monthly",
+                "csv": "https://graphs.unepgrid.ch/graph_global_temperature_monthly.csv",
+                "label": {
+                  "en": "Monthly temperature anomalies",
+                  "fr": "Anomalies mensuelles de température"
+                },
+                "unit": {
+                  "en": "°C",
+                  "fr": "°C"
+                },
+                "digits": 2,
+                "signed": true,
+                "from": 2000,
+                "basis": {
+                  "en": "vs 1881–1920",
+                  "fr": "vs 1881-1920"
+                },
+                "description": {
+                  "en": "Monthly global surface temperature (NASA GISTEMP v4), as the difference from the 1881–1920 mean of the same month. A single month varies a lot; the thick line is the mean of the last 12 months.",
+                  "fr": "Température moyenne mensuelle à la surface du globe (NASA GISTEMP v4), en écart à la moyenne 1881-1920 du même mois. Un mois isolé varie beaucoup ; la ligne épaisse est la moyenne des 12 derniers mois."
+                },
+                "source": {
+                  "label": {
+                    "en": "NASA GISS",
+                    "fr": "NASA GISS"
+                  },
+                  "url": "https://data.giss.nasa.gov/gistemp/"
+                },
+                "more": "https://graphs.unepgrid.ch/graph_global_temperature_monthly.php"
+              },
+              {
+                "series": "arctic-sea-ice",
+                "csv": "https://graphs.unepgrid.ch/graph_arctic_sea_ice.csv",
+                "label": {
+                  "en": "Arctic sea ice",
+                  "fr": "Banquise arctique"
+                },
+                "unit": {
+                  "en": "M km²",
+                  "fr": "M km²"
+                },
+                "digits": 2,
+                "signed": true,
+                "from": 1979,
+                "basis": {
+                  "en": "vs 1981–2010, same day",
+                  "fr": "vs 1981-2010, même jour"
+                },
+                "description": {
+                  "en": "Daily Arctic sea ice extent, in million km², as the difference from the 1981–2010 mean of the same day of the year, which removes the seasons. The thick line is the mean of the last 365 days.",
+                  "fr": "Étendue quotidienne de la banquise arctique, en millions de km², en écart à la moyenne 1981-2010 du même jour de l’année, ce qui retire les saisons. La ligne épaisse est la moyenne des 365 derniers jours."
+                },
+                "source": {
+                  "label": {
+                    "en": "NSIDC Sea Ice Index",
+                    "fr": "NSIDC Sea Ice Index"
+                  },
+                  "url": "https://nsidc.org/data/seaice_index"
+                },
+                "more": "https://graphs.unepgrid.ch/graph_arctic_sea_ice.php"
+              },
+              {
+                "series": "sea-level",
+                "csv": "https://graphs.unepgrid.ch/graph_sea_level_rise_1992.csv",
+                "label": {
+                  "en": "Sea level",
+                  "fr": "Niveau de la mer"
+                },
+                "unit": {
+                  "en": "mm",
+                  "fr": "mm"
+                },
+                "digits": 0,
+                "signed": true,
+                "from": 1993,
+                "basis": {
+                  "en": "change since 1993",
+                  "fr": "hausse depuis 1993"
+                },
+                "description": {
+                  "en": "Global mean sea level measured by satellite altimetry (TOPEX/Poseidon, Jason-1, -2, -3, Sentinel-6), in millimetres, as the change from the 1993 mean. Single values move with the seasons and with El Niño; the thick line and the headline value are the mean of the last 12 months. NOAA publishes the same series against its own zero, about 19 mm above the 1993 mean, so its last raw value reads about 81 mm. This NOAA record has not been updated since February 2025.",
+                  "fr": "Niveau moyen global de la mer mesuré par altimétrie satellitaire (TOPEX/Poseidon, Jason-1, -2, -3, Sentinel-6), en millimètres, en écart à la moyenne de 1993. Les valeurs isolées varient avec les saisons et El Niño ; la ligne épaisse et la valeur affichée sont la moyenne des 12 derniers mois. La NOAA publie la même série par rapport à son propre zéro, environ 19 mm au-dessus de la moyenne de 1993 : sa dernière valeur brute est d’environ 81 mm. Cette série de la NOAA n’est plus mise à jour depuis février 2025."
+                },
+                "source": {
+                  "label": {
+                    "en": "NOAA Laboratory for Satellite Altimetry",
+                    "fr": "NOAA Laboratory for Satellite Altimetry"
+                  },
+                  "url": "https://www.star.nesdis.noaa.gov/socd/lsa/SeaLevelRise/"
+                },
+                "more": "https://graphs.unepgrid.ch/graph_sea_level_rise.php"
+              },
+              {
+                "series": "glacier-balance",
+                "csv": "https://wgms.ch/data/faq/mb_ref.csv",
+                "label": {
+                  "en": "Glaciers",
+                  "fr": "Glaciers"
+                },
+                "unit": {
+                  "en": "m w.e.",
+                  "fr": "m éq. eau"
+                },
+                "digits": 2,
+                "signed": true,
+                "from": 1950,
+                "basis": {
+                  "en": "mass balance of the year",
+                  "fr": "bilan de masse de l’année"
+                },
+                "description": {
+                  "en": "Mean annual mass balance of the reference glaciers monitored worldwide, in metres of water equivalent: the thickness of water gained or lost over the glacier surface in one year. The line is the 10-year mean. Early years rest on a few glaciers (5 in 1950); about 60 are measured today.",
+                  "fr": "Bilan de masse annuel moyen des glaciers de référence suivis dans le monde, en mètres d’équivalent eau : l’épaisseur d’eau gagnée ou perdue sur la surface du glacier en un an. La ligne est la moyenne sur 10 ans. Les premières années reposent sur peu de glaciers (5 en 1950) ; une soixantaine sont mesurés aujourd’hui."
+                },
+                "source": {
+                  "label": {
+                    "en": "World Glacier Monitoring Service",
+                    "fr": "World Glacier Monitoring Service"
+                  },
+                  "url": "https://wgms.ch/global-glacier-state/"
+                },
+                "more": "https://graphs.unepgrid.ch/graph_glaciers.php"
+              }
+            ]
+          }
+        }
+      ],
+      "role": "prelude"
+    },
+    {
+      "id": "el_nino",
+      "name": {
+        "en": "El Niño",
+        "fr": "El Niño"
+      },
+      "theme": "nino",
+      "layout": "right",
+      "blocks": [
+        {
+          "id": "el-nino-view",
+          "type": "view",
+          "slot": "stage",
+          "view": "pacific-heat",
+          "presentation": "background"
+        },
+        {
+          "id": "el-nino-copy",
+          "type": "copy",
+          "slot": "copy",
+          "label": {
+            "en": "Niño 3.4 index · May–October 2026",
+            "fr": "Indice Niño 3.4 · mai–octobre 2026"
+          },
+          "heading": {
+            "en": "Strong El Niño under way",
+            "fr": "Un El Niño puissant est en cours"
+          },
+          "text": {
+            "en": "Unusually warm surface water is spreading east across the equatorial Pacific. In late October, the weekly Niño 3.4 anomaly reached +3.4 °C above the 1991–2020 average, beyond the 2015–16 weekly peak of +3.0 °C.\n\nAccording to WMO, there is no evidence that climate change increases the frequency or intensity of El Niño events. But it can amplify associated impacts, because a warmer ocean and atmosphere increase the availability of energy and moisture for extreme weather events such as heatwaves and heavy rainfall.",
+            "fr": "Des eaux de surface anormalement chaudes gagnent l’est du Pacifique équatorial. Fin octobre, l’anomalie hebdomadaire Niño 3.4 atteignait +3,4 °C par rapport à la moyenne 1991–2020, au-delà du pic hebdomadaire de 2015–2016 (+3,0 °C).\n\nSelon l’OMM, rien n’indique que le changement climatique rende les épisodes El Niño plus fréquents ou plus intenses. Il peut en revanche en amplifier les effets : un océan et une atmosphère plus chauds fournissent davantage d’énergie et d’humidité aux phénomènes extrêmes, comme les vagues de chaleur et les fortes pluies."
+          },
+          "references": [
+            {
+              "label": {
+                "en": "WMO (2026), prepare for El Niño",
+                "fr": "OMM (2026), se préparer à El Niño"
+              },
+              "url": "https://wmo.int/news/media-centre/wmo-prepare-el-nino"
+            },
+            {
+              "label": {
+                "en": "IPCC AR6 WGI, SPM B.3.2 and Chapter 4, §4.3.3",
+                "fr": "GIEC AR6 GT I, RID B.3.2 et chapitre 4, §4.3.3"
+              },
+              "url": "https://www.ipcc.ch/report/ar6/wg1/chapter/chapter-4/"
+            },
+            {
+              "label": {
+                "en": "NOAA CPC, weekly Niño sea-surface temperature indices",
+                "fr": "NOAA CPC, indices Niño hebdomadaires"
+              },
+              "url": "https://www.cpc.ncep.noaa.gov/data/indices/wksst9120.for"
+            },
+            {
+              "label": {
+                "en": "Copernicus Marine, global ocean physics",
+                "fr": "Copernicus Marine, physique océanique globale"
+              },
+              "url": "https://data.marine.copernicus.eu/product/GLOBAL_ANALYSISFORECAST_PHY_001_024/description"
+            }
+          ]
+        },
+        {
+          "id": "el-nino-chart",
+          "type": "widget",
+          "slot": "copy",
+          "widget": "nino-chart",
+          "config": {
+            "data": "data/nino.json",
+            "from": "2026-05-01",
+            "text": {
+              "reference": {
+                "en": "Reference {value} °C",
+                "fr": "Référence {value} °C"
+              },
+              "peak": {
+                "en": "{event} peak {value}",
+                "fr": "Pic {event} {value}"
+              },
+              "weekly": {
+                "en": "NOAA CPC, weekly OISST v2.1 (1991–2020 reference)",
+                "fr": "NOAA CPC, OISST v2.1 hebdomadaire (référence 1991–2020)"
+              },
+              "daily": {
+                "en": "Copernicus Marine, daily (1993–2016 reference); map field",
+                "fr": "Copernicus Marine, quotidien (référence 1993–2016) ; champ cartographié"
+              },
+              "forecast": {
+                "en": "Copernicus Marine 10-day forecast",
+                "fr": "Prévision Copernicus Marine à 10 jours"
+              },
+              "note": {
+                "en": "Weekly Niño 3.4 anomalies (white) and the map’s daily anomalies (yellow) use different reference periods. Neither is the three-month index NOAA uses to classify El Niño, which also requires sustained ocean–atmosphere coupling.",
+                "fr": "Les anomalies Niño 3.4 hebdomadaires (blanc) et celles de la carte, quotidiennes (jaune), utilisent des périodes de référence différentes. Aucune ne correspond à l’indice trimestriel avec lequel la NOAA qualifie El Niño, qui exige aussi un couplage océan-atmosphère durable."
+              },
+              "description": {
+                "en": "Niño 3.4 sea surface temperature anomaly in 2026, reaching {value} °C in the latest week of the data.",
+                "fr": "Anomalie de température de surface Niño 3.4 en 2026, qui atteint {value} °C la dernière semaine des données."
+              }
+            }
+          }
+        },
+        {
+          "id": "el_nino-legend",
+          "type": "widget",
+          "slot": "edge",
+          "widget": "legend",
+          "config": {
+            "label": {
+              "en": "Sea surface temperature anomaly",
+              "fr": "Anomalie de température de surface"
+            },
+            "basis": {
+              "en": "Copernicus Marine daily sea-surface temperature anomaly relative to the 1993–2016 GLORYS12 reanalysis climatology. Niño 3.4: 5°S–5°N, 170°W–120°W. Chart uses a separate NOAA weekly series (1991–2020 baseline).",
+              "fr": "Anomalies quotidiennes de température de surface Copernicus Marine, référence GLORYS12 1993–2016. Niño 3.4 : 5° S–5° N, 170° O–120° O. La courbe utilise une autre série hebdomadaire NOAA (référence 1991–2020)."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "nino_grid",
+      "name": {
+        "en": "Four El Niño",
+        "fr": "Quatre El Niño"
+      },
+      "theme": "nino",
+      "layout": "stage",
+      "blocks": [
+        {
+          "id": "nino-grid-view",
+          "type": "view",
+          "slot": "stage",
+          "view": "nino-grid",
+          "presentation": "background"
+        },
+        {
+          "id": "nino-grid-chart",
+          "type": "widget",
+          "slot": "stage",
+          "widget": "nino-events",
+          "config": {
+            "data": "data/nino-events.json",
+            "window": [6, 10],
+            "dim": 1,
+            "text": {
+              "title": {
+                "en": "Niño 3.4 at 5 m in the year each El Niño developed, °C",
+                "fr": "Niño 3.4 à 5 m l’année où chaque El Niño s’est formé, en °C"
+              },
+              "note": {
+                "en": "NCEP GODAS (NOAA PSL), monthly, departures from 1991–2020 by UNEP/GRID-Geneva; the field of the maps, not NOAA’s official ONI. Shaded: the months the maps play.",
+                "fr": "NCEP GODAS (NOAA PSL), mensuel, écarts à 1991–2020 calculés par PNUE/GRID-Genève ; le champ des cartes, pas l’indice ONI officiel de la NOAA. En grisé : les mois joués par les cartes."
+              },
+              "description": {
+                "en": "Monthly Niño 3.4 anomaly at 5 m depth in 1982, 1997, 2015, 2023 and 2026. In 2026 it reaches {value} °C in October, above the December peaks of the earlier events.",
+                "fr": "Anomalie mensuelle Niño 3.4 à 5 m de profondeur en 1982, 1997, 2015, 2023 et 2026. En 2026, elle atteint {value} °C en octobre, au-dessus des pics de décembre des épisodes précédents."
+              }
+            }
+          }
+        },
+        {
+          "id": "nino-grid-legend",
+          "type": "widget",
+          "slot": "edge",
+          "widget": "legend",
+          "config": {
+            "label": {
+              "en": "Ocean temperature anomaly at 5 m · GODAS",
+              "fr": "Anomalie de température de l’océan à 5 m · GODAS"
+            },
+            "basis": {
+              "en": "NCEP GODAS (NOAA PSL) monthly ocean reanalysis at 5 m depth, 1° × 1/3°; departures from the 1991–2020 climatology of the same calendar month, computed by UNEP/GRID-Geneva. Coarser than the daily Copernicus map of the previous scene.",
+              "fr": "Réanalyse océanique mensuelle NCEP GODAS (NOAA PSL) à 5 m de profondeur, 1° × 1/3° ; écarts à la climatologie 1991–2020 du même mois, calculés par PNUE/GRID-Genève. Plus grossière que la carte Copernicus quotidienne de la scène précédente."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "walker",
+      "name": {
+        "en": "Trade winds",
+        "fr": "Alizés"
+      },
+      "theme": "heat",
+      "layout": "left",
+      "blocks": [
+        {
+          "id": "walker-view",
+          "type": "view",
+          "slot": "stage",
+          "view": "pacific-heat",
+          "presentation": "background"
+        },
+        {
+          "id": "walker-copy",
+          "type": "copy",
+          "slot": "copy",
+          "label": {
+            "en": "Equatorial Pacific · Walker circulation · schematic",
+            "fr": "Pacifique équatorial · circulation de Walker · schéma"
+          },
+          "heading": {
+            "en": "When the trade winds weaken",
+            "fr": "Quand les alizés faiblissent"
+          },
+          "text": {
+            "en": "Trade winds normally push warm surface water toward Indonesia, while cooler water wells up off South America. When they weaken, warm water and tropical rainfall shift east, and the atmosphere reinforces the change: this feedback drives El Niño.\n\nWarm ocean waters are fueling the development of El Niño. El Niño typically increases global temperatures and drives more extreme weather and rainfall patterns (WMO, 2026).",
+            "fr": "Les alizés poussent normalement les eaux chaudes de surface vers l’Indonésie, tandis que des eaux plus froides remontent au large de l’Amérique du Sud. Quand ils faiblissent, l’eau chaude et les pluies tropicales migrent vers l’est, et l’atmosphère amplifie le basculement : c’est le moteur d’El Niño.\n\nDes eaux océaniques chaudes alimentent le développement d’El Niño. El Niño fait généralement grimper les températures mondiales et accentue les extrêmes météorologiques et les dérèglements des pluies (OMM, 2026)."
+          },
+          "references": [
+            {
+              "label": {
+                "en": "NOAA Climate.gov, Walker circulation",
+                "fr": "NOAA Climate.gov, circulation de Walker"
+              },
+              "url": "https://www.climate.gov/news-features/blogs/enso/walker-circulation-ensos-atmospheric-buddy"
+            },
+            {
+              "label": {
+                "en": "WMO (2026), prepare for El Niño",
+                "fr": "OMM (2026), se préparer à El Niño"
+              },
+              "url": "https://wmo.int/news/media-centre/wmo-prepare-el-nino"
+            },
+            {
+              "label": {
+                "en": "WMO, regional outlook issued 26 October 2026",
+                "fr": "OMM, prévisions régionales du 26 octobre 2026"
+              },
+              "url": "https://wmo.int/media/news/wmo-global-seasonal-climate-outlook-informs-humanitarian-action"
+            }
+          ]
+        },
+        {
+          "id": "walker-figure",
+          "type": "widget",
+          "slot": "stage",
+          "widget": "walker3d",
+          "config": {
+            "states": [
+              {
+                "en": "ENSO-neutral",
+                "fr": "Conditions neutres"
+              },
+              {
+                "en": "El Niño",
+                "fr": "El Niño"
+              }
+            ],
+            "caption": {
+              "en": "Simplified equatorial Pacific schematic, not to scale; vertical exaggeration. Adapted from NOAA Climate.gov. Drag to rotate.",
+              "fr": "Schéma simplifié du Pacifique équatorial, sans échelle ; exagération verticale. Adapté de NOAA Climate.gov. Faites glisser pour tourner."
+            },
+            "key": {
+              "warm": {
+                "en": "Warm air and water",
+                "fr": "Air et eau chauds"
+              },
+              "cool": {
+                "en": "Cool air and water",
+                "fr": "Air et eau froids"
+              },
+              "thermocline": {
+                "en": "Thermocline",
+                "fr": "Thermocline"
+              }
+            },
+            "words": {
+              "rising": {
+                "en": "Rising air",
+                "fr": "Air ascendant"
+              },
+              "sinking": {
+                "en": "Sinking air",
+                "fr": "Air descendant"
+              },
+              "trades": {
+                "en": "Trade winds",
+                "fr": "Alizés"
+              },
+              "warm": {
+                "en": "Warm water",
+                "fr": "Eau chaude"
+              },
+              "thermocline": {
+                "en": "Thermocline",
+                "fr": "Thermocline"
+              },
+              "maritime": {
+                "en": "Maritime Continent",
+                "fr": "Continent maritime"
+              },
+              "america": {
+                "en": "South America",
+                "fr": "Amérique du Sud"
+              },
+              "west": {
+                "en": "W",
+                "fr": "O"
+              },
+              "description": {
+                "en": "Schematic 3D view of the Walker circulation and the thermocline along the equatorial Pacific. Normally air rises over the warm pool near Indonesia, flows east aloft, sinks over the eastern Pacific and returns west at the surface as the trade winds, piling warm water in the west where the thermocline is deep; it is shallow in the east. During El Niño the rising air moves to the central Pacific, the circulation weakens, warm water spreads east and the thermocline flattens.",
+                "fr": "Vue schématique en 3D de la circulation de Walker et de la thermocline le long du Pacifique équatorial. D’ordinaire, l’air s’élève au-dessus de la réserve d’eau chaude près de l’Indonésie, file vers l’est en altitude, redescend sur le Pacifique est et revient vers l’ouest en surface avec les alizés, qui accumulent l’eau chaude à l’ouest, où la thermocline est profonde ; elle est proche de la surface à l’est. Pendant El Niño, l’air ascendant se déplace vers le Pacifique central, la circulation faiblit, l’eau chaude s’étale vers l’est et la thermocline s’aplatit."
+              },
+              "unsupported": {
+                "en": "This figure needs WebGL2.",
+                "fr": "Cette figure nécessite WebGL2."
+              }
+            },
+            "dim": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "sand",
+      "name": {
+        "en": "Sand",
+        "fr": "Sable"
+      },
+      "theme": "sand",
+      "layout": "right",
+      "blocks": [
+        {
+          "id": "sand-view",
+          "type": "view",
+          "slot": "stage",
+          "view": "male-reclamation",
+          "presentation": "background"
+        },
+        {
+          "id": "sand-copy",
+          "type": "copy",
+          "slot": "copy",
+          "label": {
+            "en": "North Malé Atoll, Maldives · 2001–2025 · Landsat SWIR1 reflectance",
+            "fr": "Atoll de Malé Nord, Maldives · 2001–2025 · réflectance SWIR1 Landsat"
+          },
+          "heading": {
+            "en": "Artificial islands built on sand",
+            "fr": "Des îles artificielles bâties sur le sable"
+          },
+          "text": {
+            "en": "With 80% of its land less than one metre above sea level (MHAHE, 1999), the Maldives is among the countries most vulnerable to sea-level rise induced by climate change. Corals built its islands, as reefs grew over old volcanoes. Dredging for artificial islands now releases plumes of dust that harm those corals.\n\nMarine Sand Watch observations (UNEP/GRID-Geneva, 2012–2024) suggest that dredging may affect nearly half of the country’s mapped reefs; worldwide, 15% of detected dredging occurred in Marine Protected Areas (UNEP, 2026). Reefs hit by dredging suffered far greater coral mortality than undisturbed ones (Pancrazi et al., 2020).",
+            "fr": "Avec 80 % de ses terres à moins d’un mètre au-dessus de la mer (MHAHE, 1999), les Maldives comptent parmi les pays les plus vulnérables à la hausse du niveau de la mer due au changement climatique. Ce sont les coraux qui ont bâti ces îles, en croissant sur d’anciens volcans. Aujourd’hui, le dragage destiné aux îles artificielles libère des panaches de poussière qui nuisent à ces mêmes coraux.\n\nSelon les observations de Marine Sand Watch (PNUE/GRID-Genève, 2012–2024), le dragage pourrait toucher près de la moitié des récifs cartographiés du pays ; dans le monde, 15 % des dragages détectés ont eu lieu dans des aires marines protégées (PNUE, 2026). Les récifs touchés par le dragage ont subi une mortalité corallienne bien plus forte que les récifs épargnés (Pancrazi et al., 2020)."
+          },
+          "references": [
+            {
+              "label": {
+                "en": "Story map: dredging in the Maldives (MapX)",
+                "fr": "Story map : le dragage aux Maldives (MapX)"
+              },
+              "url": "https://app.mapx.org/static.html?language=en&views=MX-XX0PH-I8L0F-7Z8OC&theme=color_light"
+            },
+            {
+              "label": {
+                "en": "MMA (2014), Hulhumalé, Box 2",
+                "fr": "MMA (2014), Hulhumalé, encadré 2"
+              },
+              "url": "https://www.mma.gov.mv/documents/Research%20and%20Policy%20Notes/2014/A%20Review%20of%20the%20Maldivian%20Construction%20Industry.pdf"
+            },
+            {
+              "label": {
+                "en": "UNEP/GRID-Geneva, Marine Sand Watch",
+                "fr": "PNUE/GRID-Genève, Marine Sand Watch"
+              },
+              "url": "https://unepgrid.ch/en/marinesandwatch"
+            },
+            {
+              "label": {
+                "en": "UNEP/GRID-Geneva, Marine Sand Watch, 2023 (2012–2019 data)",
+                "fr": "PNUE/GRID-Genève, Marine Sand Watch, 2023 (données 2012–2019)"
+              },
+              "url": "https://www.unep.org/en/news-and-stories/press-release/unep-marine-sand-watch-reveals-massive-extraction-worlds-oceans"
+            },
+            {
+              "label": {
+                "en": "UNEP (2026), Sand and Sustainability",
+                "fr": "PNUE (2026), Sand and Sustainability"
+              },
+              "url": "https://unepgrid.ch/en/sand"
+            },
+            {
+              "label": {
+                "en": "Pancrazi et al. (2020), dredging and coral reefs of the Maldives",
+                "fr": "Pancrazi et al. (2020), dragage et récifs coralliens des Maldives"
+              },
+              "url": "https://doi.org/10.1016/j.marpolbul.2020.111585"
+            },
+            {
+              "label": {
+                "en": "IPCC AR6 WGI, Summary for Policymakers, B.5.3",
+                "fr": "GIEC AR6 GT I, résumé à l’intention des décideurs, B.5.3"
+              },
+              "url": "https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/"
+            },
+            {
+              "label": {
+                "en": "USGS, Landsat Collection 2 surface reflectance",
+                "fr": "USGS, réflectance de surface Landsat Collection 2"
+              },
+              "url": "https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-reflectance"
+            },
+            {
+              "label": {
+                "en": "© OpenStreetMap contributors, fixed context 2026",
+                "fr": "© contributeurs OpenStreetMap, contexte fixe 2026"
+              },
+              "url": "https://www.openstreetmap.org/copyright"
+            }
+          ]
+        },
+        {
+          "id": "sand-legend",
+          "type": "widget",
+          "slot": "edge",
+          "widget": "legend",
+          "config": {
+            "label": {
+              "en": "SWIR1 surface reflectance",
+              "fr": "Réflectance de surface SWIR1"
+            },
+            "basis": {
+              "en": "Landsat imagery courtesy of the U.S. Geological Survey, about 30 m. Data processing UNEP/GRID-Geneva, 2026, using median SWIR1 composites and reflectance methodology, 2001–2025. OSM coastlines and names are fixed context dated 2 November 2026.",
+              "fr": "Images Landsat fournies par l’U.S. Geological Survey, environ 30 m. Traitement des données PNUE/GRID-Genève, 2026, par composites SWIR1 médians et méthode de réflectance, 2001–2025. Côtes et noms OSM : repères fixes datés du 2 novembre 2026."
+            },
+            "timeStep": "year"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ice",
+      "name": {
+        "en": "Ice",
+        "fr": "Glaces"
+      },
+      "theme": "ice",
+      "layout": "left",
+      "blocks": [
+        {
+          "id": "ice-view",
+          "type": "view",
+          "slot": "stage",
+          "view": "arctic-ice",
+          "presentation": "background"
+        },
+        {
+          "id": "ice-copy",
+          "type": "copy",
+          "slot": "copy",
+          "label": {
+            "en": "Arctic · June 2022–October 2026 · sea ice thickness",
+            "fr": "Arctique · juin 2022–octobre 2026 · épaisseur de la banquise"
+          },
+          "heading": {
+            "en": "An Arctic losing its ice",
+            "fr": "La banquise arctique recule"
+          },
+          "text": {
+            "en": "Arctic sea ice shrinks each summer and grows back each winter, but less of it now survives the melt. On 12 September 2026, its extent reached a preliminary minimum of 4.60 million km², tied for tenth-lowest in nearly 48 years of satellite records. The ice has also become thinner and younger (IPCC, 2023), and its retreat has reduced habitat for ice-dependent marine mammals and seabirds.",
+            "fr": "La banquise arctique fond chaque été et se reforme chaque hiver, mais il en subsiste moins qu’autrefois à la fin de l’été. Le 12 septembre 2026, son étendue atteignait un minimum provisoire de 4,60 millions de km², à égalité au dixième rang des plus bas en près de 48 ans de mesures satellitaires. La glace est aussi devenue plus mince et plus jeune (GIEC, 2023), et son recul a réduit l’habitat des mammifères marins et des oiseaux de mer qui en dépendent."
+          },
+          "references": [
+            {
+              "label": {
+                "en": "NSIDC, Arctic sea-ice minimum 2026",
+                "fr": "NSIDC, minimum de la banquise arctique 2026"
+              },
+              "url": "https://nsidc.org/news-analyses/news-stories/arctic-sea-ice-has-reached-minimum-extent-2026-antarctic-sea-ice-maximum-most-likely-reached-well"
+            },
+            {
+              "label": {
+                "en": "IPCC AR6 WGI, SPM A.1.5",
+                "fr": "GIEC AR6 GT I, RID A.1.5"
+              },
+              "url": "https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/"
+            },
+            {
+              "label": {
+                "en": "IPCC SROCC, SPM A.1.4 and A.5.2",
+                "fr": "GIEC SROCC, RID A.1.4 et A.5.2"
+              },
+              "url": "https://www.ipcc.ch/srocc/chapter/summary-for-policymakers/"
+            },
+            {
+              "label": {
+                "en": "Copernicus Marine, global ocean physics",
+                "fr": "Copernicus Marine, physique océanique globale"
+              },
+              "url": "https://data.marine.copernicus.eu/product/GLOBAL_ANALYSISFORECAST_PHY_001_024/description"
+            }
+          ]
+        },
+        {
+          "id": "ice-legend",
+          "type": "widget",
+          "slot": "edge",
+          "widget": "legend",
+          "config": {
+            "label": {
+              "en": "Sea ice thickness",
+              "fr": "Épaisseur de la banquise"
+            },
+            "basis": {
+              "en": "Copernicus Marine daily modelled thickness, June 2022–October 2026. Mean north of 60°N over cells with at least 15% ice, weighted by ice-covered area (GRID-Geneva); the sampled area changes seasonally. The 2026 minimum extent is an independent NSIDC satellite estimate.",
+              "fr": "Épaisseur quotidienne modélisée par Copernicus Marine, juin 2022–octobre 2026. Moyenne au nord de 60° N, sur les cellules couvertes de glace à 15 % au moins, pondérée par leur surface glacée (GRID-Genève) ; le domaine varie selon la saison. L’étendue minimale de 2026 est une estimation satellitaire indépendante du NSIDC."
+            },
+            "series": {
+              "data": "data/arctic-ice.json",
+              "label": {
+                "en": "Arctic mean",
+                "fr": "Moyenne arctique"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "fires",
+      "name": {
+        "en": "Wildfires",
+        "fr": "Incendies"
+      },
+      "theme": "fire",
+      "layout": "right",
+      "blocks": [
+        {
+          "id": "fires-view",
+          "type": "view",
+          "slot": "stage",
+          "view": "north-american-fires",
+          "presentation": "background"
+        },
+        {
+          "id": "fires-copy",
+          "type": "copy",
+          "slot": "copy",
+          "label": {
+            "en": "North America · June–August 2026 · fires and fine particles",
+            "fr": "Amérique du Nord · juin–août 2026 · feux et particules fines"
+          },
+          "heading": {
+            "en": "Climate change: enabling giant forest fires",
+            "fr": "Changement climatique : le terreau des feux de forêt géants"
+          },
+          "text": {
+            "en": "Hot, dry and windy weather helps wildfires spread. The IPCC finds that human influence has increased such fire weather in some regions of every inhabited continent. In Canada, by mid-October 2026, more than 5,400 fires had burned about 4.5 million hectares and forced over 33,750 people from their homes. In the Northwest Territories, an attribution study found that July’s 30-day fire weather was about twice as likely in today’s climate as in one 1.4 °C cooler.",
+            "fr": "Chaleur, sécheresse et vent favorisent la propagation des incendies. Pour le GIEC, l’influence humaine a accru ces conditions propices aux feux dans certaines régions de tous les continents habités. Au Canada, à la mi-octobre 2026, plus de 5 400 incendies avaient brûlé environ 4,5 millions d’hectares et chassé plus de 33 750 personnes de chez elles. Dans les Territoires du Nord-Ouest, selon une étude d’attribution, les conditions propices aux feux sur 30 jours en juillet sont devenues environ deux fois plus probables que dans un climat plus frais de 1,4 °C."
+          },
+          "references": [
+            {
+              "label": {
+                "en": "Public Safety Canada, 2026 season update, 15 October",
+                "fr": "Sécurité publique Canada, bilan 2026 du 15 octobre"
+              },
+              "url": "https://www.canada.ca/en/public-safety-canada/news/2026/10/government-of-canada-provides-an-update-the-2026-wildfire-season--october-update.html"
+            },
+            {
+              "label": {
+                "en": "World Weather Attribution (2026), 30-day fire-weather analysis",
+                "fr": "World Weather Attribution (2026), météo propice aux feux sur 30 jours"
+              },
+              "url": "https://www.worldweatherattribution.org/climate-change-canada-wildfires-2026/"
+            },
+            {
+              "label": {
+                "en": "IPCC AR6 WGI, SPM A.3.5",
+                "fr": "GIEC AR6 GT I, RID A.3.5"
+              },
+              "url": "https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/"
+            },
+            {
+              "label": {
+                "en": "Copernicus CAMS, Global Fire Assimilation System",
+                "fr": "Copernicus CAMS, système global d’assimilation des feux"
+              },
+              "url": "https://atmosphere.copernicus.eu/global-fire-monitoring"
+            }
+          ]
+        },
+        {
+          "id": "fires-legend",
+          "type": "widget",
+          "slot": "edge",
+          "widget": "legend",
+          "config": {
+            "label": {
+              "en": "Fine particles PM2.5 at the surface",
+              "fr": "Particules fines PM2,5 en surface"
+            },
+            "layers": [
+              {
+                "en": "Fire radiative power",
+                "fr": "Puissance radiative des feux"
+              }
+            ],
+            "basis": {
+              "en": "CAMS GFAS fire radiative power from satellite detections; surface PM2.5 from CAMS global atmospheric-composition forecasts, from all sources. Animation: June–August 2026; Canada-wide season totals in the text: 15 October 2026.",
+              "fr": "Puissance radiative des feux issue des détections satellitaires CAMS GFAS ; PM2,5 de surface issues des prévisions globales de composition atmosphérique CAMS, toutes origines confondues. Animation : juin–août 2026 ; bilan canadien du texte : 15 octobre 2026."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cyclone",
+      "name": {
+        "en": "Tropical cyclones",
+        "fr": "Cyclones tropicaux"
+      },
+      "theme": "storm",
+      "layout": "left",
+      "blocks": [
+        {
+          "id": "cyclone-view",
+          "type": "view",
+          "slot": "stage",
+          "view": "polo-wind",
+          "presentation": "background"
+        },
+        {
+          "id": "cyclone-copy",
+          "type": "copy",
+          "slot": "copy",
+          "label": {
+            "en": "Eastern Pacific · 20–30 September 2026 · surface wind",
+            "fr": "Pacifique est · 20–30 septembre 2026 · vent de surface"
+          },
+          "heading": {
+            "en": "The rise of powerful tropical cyclones",
+            "fr": "La montée des cyclones tropicaux puissants"
+          },
+          "text": {
+            "en": "Tropical cyclones draw their energy from warm ocean water, and some strengthen with startling speed. In September 2026, Tropical cyclone Polo’s winds rose by about 155 km/h in 24 hours, to 285 km/h (it reached Category 5, the highest category for tropical cyclones), and its central pressure fell to 892 hPa, the second-lowest on record in the eastern Pacific, after Patricia in 2015. The IPCC finds that the share of major tropical cyclones has likely risen over four decades, and projects a higher share of Category 4–5 storms with further warming.",
+            "fr": "Les cyclones tropicaux puisent leur énergie dans les eaux chaudes de l’océan, et certains se renforcent à une vitesse saisissante. En septembre 2026, les vents du cyclone tropical Polo ont gagné environ 155 km/h en 24 heures, jusqu’à 285 km/h (il a atteint la catégorie 5, la plus élevée pour les cyclones tropicaux), et sa pression centrale est tombée à 892 hPa, la deuxième plus basse jamais relevée dans le Pacifique est, après Patricia en 2015. Selon le GIEC, la part des cyclones tropicaux majeurs a probablement augmenté en quatre décennies, et celle des catégories 4–5 progressera avec le réchauffement."
+          },
+          "references": [
+            {
+              "label": {
+                "en": "NOAA NHC, Hurricane Polo advisory archive",
+                "fr": "NOAA NHC, archive des bulletins « Hurricane Polo »"
+              },
+              "url": "https://www.nhc.noaa.gov/archive/2026/POLO.shtml"
+            },
+            {
+              "label": {
+                "en": "IPCC AR6 WGI, SPM A.3.4 and B.2.4",
+                "fr": "GIEC AR6 GT I, RID A.3.4 et B.2.4"
+              },
+              "url": "https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/"
+            },
+            {
+              "label": {
+                "en": "NOAA NCEI, IBTrACS v04r01 (provisional track, eastern Pacific records)",
+                "fr": "NOAA NCEI, IBTrACS v04r01 (trajectoire provisoire, records du Pacifique est)"
+              },
+              "url": "https://www.ncei.noaa.gov/products/international-best-track-archive"
+            }
+          ]
+        },
+        {
+          "id": "cyclone-legend",
+          "type": "widget",
+          "slot": "edge",
+          "widget": "legend",
+          "config": {
+            "label": {
+              "en": "Sea-surface wind speed",
+              "fr": "Vitesse du vent en surface de la mer"
+            },
+            "basis": {
+              "en": "Copernicus Marine sea-surface wind (L4: scatterometers blended with a model, near real time), shown at 0.25° every 3 hours, 20–30 September 2026: wind over the ocean, not station gusts. Each wind component is capped at 20 m/s in the animation, so colours saturate in the storm core and stay far below Polo’s peak sustained winds (about 285 km/h, or 80 m/s). Line: provisional IBTrACS v04r01 track from NHC data, with a dot at 00 UTC each day and the 892 hPa peak.",
+              "fr": "Vent en surface de la mer de Copernicus Marine (L4 : diffusiomètres combinés à un modèle, temps quasi réel), affiché à 0,25° toutes les 3 heures, 20–30 septembre 2026 : vent sur l’océan, pas rafales de station. Chaque composante du vent est plafonnée à 20 m/s dans l’animation : les couleurs saturent au cœur du cyclone et restent très en deçà des vents soutenus maximaux de Polo (environ 285 km/h, soit 80 m/s). Trait : trajectoire IBTrACS v04r01 provisoire issue des données du NHC, avec un point à 0 h UTC chaque jour et le pic à 892 hPa."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "forest",
+      "name": {
+        "en": "Forests",
+        "fr": "Forêts"
+      },
+      "theme": "forest",
+      "layout": "right",
+      "blocks": [
+        {
+          "id": "forest-view",
+          "type": "view",
+          "slot": "stage",
+          "view": "congo-forest",
+          "presentation": "background"
+        },
+        {
+          "id": "forest-copy",
+          "type": "copy",
+          "slot": "copy",
+          "label": {
+            "en": "Congo Basin region · 1990–2025 · tropical moist forest",
+            "fr": "Région du bassin du Congo · 1990–2025 · forêts tropicales humides"
+          },
+          "heading": {
+            "en": "Losing forest and related biodiversity",
+            "fr": "La forêt et sa biodiversité en recul"
+          },
+          "text": {
+            "en": "Across the tropics, 4.3 million hectares of primary forest disappeared in 2025: 36% less than in 2024, a record year driven by fire. Slower loss is still loss, not recovery. The Democratic Republic of the Congo stands out: there, primary forest loss not caused by fire reached a record. Small-scale shifting cultivation accounted for 86% of the country’s primary forest loss between 2002 and 2025, and demand for firewood and charcoal, its main energy source, adds pressure.",
+            "fr": "Dans les tropiques, 4,3 millions d’hectares de forêt primaire ont disparu en 2025, 36 % de moins qu’en 2024, année record marquée par les incendies. Un recul plus lent reste un recul. La République démocratique du Congo fait figure d’exception : la perte de forêt primaire hors incendies y a atteint un record. L’agriculture itinérante à petite échelle explique 86 % des pertes de forêt primaire du pays entre 2002 et 2025, et la demande de bois de feu et de charbon de bois, principale source d’énergie, accentue la pression."
+          },
+          "references": [
+            {
+              "label": {
+                "en": "European Commission JRC, Tropical Moist Forests, 1990–2025",
+                "fr": "Commission européenne JRC, forêts tropicales humides, 1990–2025"
+              },
+              "url": "https://forobs.jrc.ec.europa.eu/TMF"
+            },
+            {
+              "label": {
+                "en": "Vancutsem et al. (2021), long-term tropical moist forest monitoring",
+                "fr": "Vancutsem et al. (2021), suivi des forêts tropicales humides"
+              },
+              "url": "https://doi.org/10.1126/sciadv.abe1603"
+            },
+            {
+              "label": {
+                "en": "WRI, primary forest loss in 2025",
+                "fr": "WRI, pertes de forêts primaires en 2025"
+              },
+              "url": "https://gfr.wri.org/latest-analysis-deforestation-trends"
+            }
+          ]
+        },
+        {
+          "id": "forest-legend",
+          "type": "widget",
+          "slot": "edge",
+          "widget": "legend",
+          "config": {
+            "label": {
+              "en": "Degraded cell share",
+              "fr": "Part dégradée"
+            },
+            "layers": [
+              {
+                "en": "Deforested cell share",
+                "fr": "Part déboisée"
+              }
+            ],
+            "basis": {
+              "en": "EC JRC Tropical Moist Forest v1.2025 (Landsat, 30 m), aggregated by GRID-Geneva into 0.005° cells, 8–32°E, 6°S–6°N. Cumulative proportions of disturbances (degradation) and conversion (deforestation), 1990–2025; histories can overlap. The 2002–2025 primary-forest-loss figures come from WRI/University of Maryland.",
+              "fr": "CE JRC Tropical Moist Forest v1.2025 (Landsat, 30 m), agrégé par GRID-Genève en cellules de 0,005°, 8–32° E, 6° S–6° N. Parts cumulées des perturbations (dégradation) et conversions (déboisement), 1990–2025 ; chevauchements possibles. Les chiffres de perte de forêt primaire 2002–2025 proviennent du WRI et de l’Université du Maryland."
+            },
+            "timeStep": "year"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ozone",
+      "name": {
+        "en": "Ozone",
+        "fr": "Ozone"
+      },
+      "theme": "ozone",
+      "layout": "left",
+      "blocks": [
+        {
+          "id": "ozone-view",
+          "type": "view",
+          "slot": "stage",
+          "view": "ozone-hole",
+          "presentation": "background"
+        },
+        {
+          "id": "ozone-copy",
+          "type": "copy",
+          "slot": "copy",
+          "label": {
+            "en": "Antarctica · August–November 2026 · total column ozone",
+            "fr": "Antarctique · août–novembre 2026 · colonne totale d’ozone"
+          },
+          "heading": {
+            "en": "The long repair of the ozone layer",
+            "fr": "La lente réparation de l’ozone"
+          },
+          "text": {
+            "en": "On 18 September 2026, the Antarctic ozone hole, a thinning of the layer that screens out harmful ultraviolet rays, reached 27.1 million km² (7.4 million km² larger than in 2025 at the same date). Averaged from 7 September to 13 October, it ranked seventh-largest in 48 years, enlarged by an unusually strong polar vortex. Over the long term, the layer is recovering: under the Montreal Protocol, ozone-depleting chlorine in the Antarctic stratosphere has declined since its peak. If current policies stay in place, Antarctic ozone should return to 1980 levels around 2066.",
+            "fr": "Le 18 septembre 2026, le trou d’ozone antarctique, un amincissement de la couche qui filtre les rayons ultraviolets nocifs, atteignait 27,1 millions de km² (7,4 millions de km² de plus qu’en 2025 à la même date). En moyenne du 7 septembre au 13 octobre, il se classe septième en 48 ans, agrandi par un vortex polaire particulièrement puissant. Sur le long terme, la couche se reconstitue : grâce au Protocole de Montréal, le chlore destructeur d’ozone recule dans la stratosphère antarctique depuis son pic. Si les politiques actuelles sont maintenues, l’ozone antarctique devrait retrouver ses niveaux de 1980 vers 2066."
+          },
+          "references": [
+            {
+              "label": {
+                "en": "NOAA/NASA (2026), Antarctic ozone-hole measurements",
+                "fr": "NOAA/NASA (2026), mesures du trou d’ozone antarctique"
+              },
+              "url": "https://www.noaa.gov/news-release/noaa-nasa-release-measurements-of-2026-ozone-hole"
+            },
+            {
+              "label": {
+                "en": "NASA Earth Observatory, 2026 ozone-hole maximum",
+                "fr": "NASA Earth Observatory, maximum du trou d’ozone 2026"
+              },
+              "url": "https://science.nasa.gov/earth/earth-observatory/ozone-hole-reaches-its-2026-maximum/"
+            },
+            {
+              "label": {
+                "en": "WMO/UNEP (2022), Scientific Assessment of Ozone Depletion",
+                "fr": "OMM/PNUE (2022), évaluation scientifique de l’appauvrissement de l’ozone"
+              },
+              "url": "https://csl.noaa.gov/assessments/ozone/2022/executivesummary/"
+            }
+          ]
+        },
+        {
+          "id": "ozone-legend",
+          "type": "widget",
+          "slot": "edge",
+          "widget": "legend",
+          "config": {
+            "label": {
+              "en": "Total column ozone",
+              "fr": "Colonne totale d’ozone"
+            },
+            "basis": {
+              "en": "CAMS global atmospheric composition forecasts, every 3 hours. Total-column ozone in Dobson units (DU); the “ozone hole” is conventionally defined as the area below 220 DU, not a physical opening. Line: daily area below 220 DU south of 40°S, computed by GRID-Geneva from the same CAMS field. Hole area and ranking in the text: NOAA/NASA satellite measurements.",
+              "fr": "Prévisions globales de composition atmosphérique CAMS, toutes les trois heures. Ozone total intégré sur la colonne en unités Dobson (UD) ; le « trou » est défini conventionnellement sous 220 UD, sans ouverture physique. Courbe : superficie quotidienne sous 220 UD au sud de 40° S, calculée par GRID-Genève à partir du même champ CAMS. Superficie et rang du trou cités dans le texte : mesures satellitaires NOAA/NASA."
+            },
+            "series": {
+              "data": "data/ozone-hole.json",
+              "label": {
+                "en": "Ozone hole area",
+                "fr": "Superficie du trou d’ozone"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

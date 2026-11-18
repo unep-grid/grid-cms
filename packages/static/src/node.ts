@@ -12,35 +12,47 @@ import type { SiteConfig } from "./config.ts";
 import { build, type BuildOptions, type BuildResult } from "./build.ts";
 import type { ContentSource } from "./source.ts";
 
+/** A repo-relative path resolved under `base`; throws if it escapes. */
+function inside(base: string, path: string): string {
+  const full = resolve(base, path);
+  if (full !== base && !full.startsWith(base + sep)) {
+    throw new Error(`Path escapes the site root: ${path}`);
+  }
+  return full;
+}
+
+const ignoreMissing = (error: NodeJS.ErrnoException) => {
+  if (error.code !== "ENOENT") {
+    throw error;
+  }
+};
+
 /** Reads repo-relative paths from a site folder on disk. */
 export function fsSource(root: string): ContentSource {
   const base = resolve(root);
-  const inside = (path: string) => {
-    const full = resolve(base, path);
-    if (full !== base && !full.startsWith(base + sep)) {
-      throw new Error(`Path escapes the site root: ${path}`);
-    }
-    return full;
-  };
   return {
     async list(dir) {
-      const full = inside(dir);
-      let names: string[];
+      const full = inside(base, dir);
+      let entries;
       try {
-        names = await readdir(full, { recursive: true });
+        entries = await readdir(full, { recursive: true, withFileTypes: true });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") {
           return [];
         }
         throw error;
       }
-      return names
-        .map((name) => relative(base, join(full, name)).split(sep).join("/"))
-        .filter((path) => path.endsWith(".md"))
+      return entries
+        .filter((entry) => entry.isFile())
+        .map((entry) =>
+          relative(base, join(entry.parentPath, entry.name))
+            .split(sep)
+            .join("/"),
+        )
         .sort();
     },
     async read(path) {
-      return readFile(inside(path), "utf8");
+      return readFile(inside(base, path), "utf8");
     },
   };
 }
@@ -48,6 +60,8 @@ export function fsSource(root: string): ContentSource {
 export interface WriteOptions extends BuildOptions {
   root: string;
   outDir: string;
+  /** Extra folders copied to the output root, e.g. built island scripts. */
+  publicDirs?: string[];
 }
 
 /**
@@ -59,23 +73,28 @@ export async function buildToDisk(
   site: SiteConfig,
   options: WriteOptions,
 ): Promise<BuildResult> {
-  const result = await build(site, fsSource(options.root), options);
+  const root = resolve(options.root);
+  const result = await build(site, fsSource(root), options);
   if (result.issues.length > 0) {
     return result;
   }
-  const final = resolve(options.root, options.outDir);
+  const final = resolve(root, options.outDir);
   const out = `${final}.next`;
   const previous = `${final}.prev`;
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
-  if (site.publicDir) {
-    await cp(resolve(options.root, site.publicDir), out, {
+  const publicDirs = [
+    ...(site.publicDir ? [resolve(root, site.publicDir)] : []),
+    ...(options.publicDirs ?? []).map((dir) => resolve(dir)),
+  ];
+  for (const dir of publicDirs) {
+    await cp(dir, out, { recursive: true }).catch(ignoreMissing);
+  }
+  // Files of published entries only (stories, their data and posters).
+  for (const path of new Set(site.assets?.(result.entries) ?? [])) {
+    await cp(inside(root, path), inside(out, path), {
       recursive: true,
-    }).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOENT") {
-        throw error;
-      }
-    });
+    }).catch(ignoreMissing);
   }
   for (const [file, html] of result.pages) {
     const target = join(out, file);
@@ -83,11 +102,7 @@ export async function buildToDisk(
     await writeFile(target, html);
   }
   await rm(previous, { recursive: true, force: true });
-  await rename(final, previous).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== "ENOENT") {
-      throw error;
-    }
-  });
+  await rename(final, previous).catch(ignoreMissing);
   await rename(out, final);
   await rm(previous, { recursive: true, force: true });
   return result;
