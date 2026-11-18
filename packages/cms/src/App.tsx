@@ -9,11 +9,12 @@ import { Dashboard } from "./pages/Dashboard";
 import { Editor } from "./pages/Editor";
 import { Login } from "./pages/Login";
 import { MediaLibrary } from "./pages/MediaLibrary";
+import { StoryEditor } from "./pages/StoryEditor";
 
 type Auth =
   | { state: "loading" }
   | { state: "out" }
-  | { state: "in"; user: User; mode: string };
+  | { state: "in"; user: User; mode: string; storyLayouts: string[] };
 
 export function App() {
   const [auth, setAuth] = useState<Auth>({ state: "loading" });
@@ -23,7 +24,8 @@ export function App() {
   useEffect(() => {
     setUnauthenticatedHandler(() => setAuth({ state: "out" }));
     api.me().then(
-      ({ user, mode }) => setAuth({ state: "in", user, mode }),
+      ({ user, mode, storyLayouts }) =>
+        setAuth({ state: "in", user, mode, storyLayouts: storyLayouts ?? [] }),
       () => setAuth({ state: "out" }),
     );
   }, []);
@@ -75,6 +77,8 @@ export function App() {
         collection={params.collection ?? ""}
       />
     );
+  } else if ((params = match("/stories/:slug", path))) {
+    page = <StoryEditor key={params.slug} slug={params.slug ?? ""} />;
   } else if (match("/media", path)) {
     page = <MediaLibrary />;
   } else {
@@ -82,7 +86,11 @@ export function App() {
   }
 
   return (
-    <RepoProvider user={auth.user} mode={auth.mode}>
+    <RepoProvider
+      user={auth.user}
+      mode={auth.mode}
+      storyLayouts={auth.storyLayouts}
+    >
       <AppShell
         onSignOut={async () => {
           await api.logout().catch(() => undefined);

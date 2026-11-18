@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Story preview</title>
+    <link rel="stylesheet" href="/islands/story.css" />
+    <style>
+      body {
+        margin: 0;
+        background: #030409;
+        color: #f2f1ee;
+        font-family: system-ui, sans-serif;
+      }
+      #status:empty {
+        display: none;
+      }
+      #status {
+        position: fixed;
+        inset: auto 12px 12px;
+        padding: 8px 12px;
+        border-radius: 6px;
+        background: #5a1414;
+        font-size: 13px;
+        z-index: 10;
+      }
+    </style>
+    <script type="module" src="/islands/preview.js"></script>
+  </head>
+  <body>
+    <div id="story"></div>
+    <p id="status" role="status"></p>
+  </body>
+</html>

@@ -11,7 +11,8 @@ export interface Field {
     | "tags"
     | "boolean"
     | "number"
-    | "image";
+    | "image"
+    | "story";
   required: boolean;
   options?: string[];
   maxLength?: number;
@@ -81,7 +82,9 @@ export function fieldsOf(schema: z.ZodType): Field[] {
     const description =
       typeof meta.description === "string" ? meta.description : undefined;
     const base = { name, required, description };
-    if (meta.widget === "image") {
+    if (meta.widget === "story") {
+      fields.push({ ...base, kind: "story" });
+    } else if (meta.widget === "image") {
       fields.push({ ...base, kind: "image" });
     } else if (innerDef.type === "string") {
       const maxLength = internals(inner)._zod.bag?.maxLength;

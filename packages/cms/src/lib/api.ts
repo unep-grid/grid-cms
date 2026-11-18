@@ -93,7 +93,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  me: () => request<{ user: User; mode: string }>("/api/me"),
+  me: () =>
+    request<{ user: User; mode: string; storyLayouts?: string[] }>("/api/me"),
   logout: () =>
     request("/auth/logout", { method: "POST", headers: { "X-GridCMS": "1" } }),
   files: (dir = "content") =>

@@ -51,3 +51,16 @@ packages and commands.
 
 - Before handoff: `npm run quality`, `npm test`, `git diff --check`.
 - Pin new dependencies to exact versions published at least two weeks ago.
+
+## Stories
+
+- The story format belongs to `@fxi/story` (`../story`), the globe adapter to
+  `@fxi/projversor/story` (`../projversor`). Both are linked with `file:`
+  until published: never publish or push them without the user's go-ahead.
+- Site templates render `staticModel()` for the fallback; the island in
+  `examples/site/islands/` mounts the live story. Rebuild islands after
+  changing projversor: `npm run build:islands -w examples/site`.
+- The server validates story JSON with `@fxi/story` and `STORY_LAYOUTS`
+  (default: the projversor adapter's) before any commit.
+- The editor writes `story.json` with `JSON.stringify(…, 2)`: keep example
+  stories in that format (excluded from Prettier) so saves give small diffs.

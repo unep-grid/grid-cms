@@ -1,0 +1,1157 @@
+import {
+  parseStoryDocuments,
+  sceneNumbers,
+  type LocalizedText,
+  type StoryBlock,
+  type StoryCopyBlock,
+  type StoryDocument,
+  type StoryScene,
+  type StoryViewBlock,
+  type StoryViewsDocument,
+} from "@fxi/story";
+import {
+  ArrowDown,
+  ArrowUp,
+  CircleAlert,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  Plus,
+  Send,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Page, PageHeader } from "@/components/common";
+import { MediaPicker } from "@/components/MediaPicker";
+import { Button } from "@/components/ui/button";
+import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/overlays";
+import { ApiError, api, type CommitAction, type RepoFile } from "@/lib/api";
+import { site } from "@/lib/content";
+import { useI18n, type MessageKey } from "@/lib/i18n";
+import { setNavigationGuard } from "@/lib/router";
+import { useRepo } from "@/lib/store";
+import { cn } from "@/lib/utils";
+
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+
+/** Labels of the live story in the preview frame (the site's own strings). */
+const PREVIEW_LABELS: Record<string, unknown> = {
+  en: {
+    loading: "Loading the map…",
+    scroll: "Scroll",
+    steps: { first: "First", previous: "Previous", next: "Next", last: "Last" },
+    key: "Key",
+    timeline: "Timeline",
+    method: "Methodology & sources",
+  },
+  fr: {
+    loading: "Chargement de la carte…",
+    scroll: "Défiler",
+    steps: {
+      first: "Première",
+      previous: "Précédente",
+      next: "Suivante",
+      last: "Dernière",
+    },
+    key: "Légende",
+    timeline: "Chronologie",
+    method: "Méthodologie et sources",
+  },
+};
+
+function firstCopy(scene: StoryScene): StoryCopyBlock | undefined {
+  return scene.blocks.find((b): b is StoryCopyBlock => b.type === "copy");
+}
+
+function firstView(scene: StoryScene): StoryViewBlock | undefined {
+  return scene.blocks.find((b): b is StoryViewBlock => b.type === "view");
+}
+
+/** Locales a localized text lacks, among the site's. */
+function missing(text: LocalizedText | undefined): string[] {
+  return text ? site.locales.filter((locale) => !text[locale]?.trim()) : [];
+}
+
+/** Warnings an editor should see before publishing. */
+function qualityChecks(
+  story: StoryDocument,
+  t: (key: MessageKey, values?: Record<string, string>) => string,
+): string[] {
+  const warnings: string[] = [];
+  const check = (where: string, text: LocalizedText | undefined) => {
+    for (const locale of missing(text)) {
+      warnings.push(
+        t("story.missingLocale", { where, locale: locale.toUpperCase() }),
+      );
+    }
+  };
+  check("title", story.title);
+  for (const scene of story.scenes) {
+    check(scene.id, scene.name);
+    const copy = firstCopy(scene);
+    if (copy) {
+      check(`${scene.id} · heading`, copy.heading);
+      check(`${scene.id} · text`, copy.text);
+    }
+    const view = firstView(scene);
+    if (view && !view.poster) {
+      warnings.push(t("story.missingPoster", { scene: scene.id }));
+    }
+  }
+  return warnings;
+}
+
+/** EN | FR side by side: the same field in every site language. */
+function LocalizedFields({
+  id,
+  label,
+  value,
+  multiline,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: LocalizedText | undefined;
+  multiline?: boolean;
+  onChange: (value: LocalizedText) => void;
+}) {
+  return (
+    <fieldset className="grid gap-1.5">
+      <legend className="mb-1.5 text-[13px] font-medium">{label}</legend>
+      <div className="grid gap-2 md:grid-cols-2">
+        {site.locales.map((locale) => {
+          const inputId = `${id}-${locale}`;
+          const common = {
+            id: inputId,
+            lang: locale,
+            value: value?.[locale] ?? "",
+            "aria-label": `${label} (${locale.toUpperCase()})`,
+          };
+          const change = (text: string) => {
+            const next = { ...value, [locale]: text };
+            if (!text) {
+              delete next[locale];
+            }
+            onChange(next);
+          };
+          return (
+            <div key={locale} className="relative">
+              <span className="pointer-events-none absolute right-2 top-2 text-[10px] font-semibold uppercase text-muted-foreground">
+                {locale}
+              </span>
+              {multiline ? (
+                <Textarea
+                  {...common}
+                  rows={6}
+                  className="pr-8"
+                  onChange={(event) => change(event.target.value)}
+                />
+              ) : (
+                <Input
+                  {...common}
+                  className="pr-8"
+                  onChange={(event) => change(event.target.value)}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function SceneForm({
+  scene,
+  story,
+  views,
+  layouts,
+  onChange,
+}: {
+  scene: StoryScene;
+  story: StoryDocument;
+  views: StoryViewsDocument | undefined;
+  layouts: string[];
+  onChange: (scene: StoryScene) => void;
+}) {
+  const { t, locale } = useI18n();
+  const [picking, setPicking] = useState(false);
+  const [sceneJson, setSceneJson] = useState(() => json(scene));
+  useEffect(() => setSceneJson(json(scene)), [scene]);
+
+  const copy = firstCopy(scene);
+  const view = firstView(scene);
+  const others = scene.blocks.filter(
+    (block) => block !== copy && block !== view,
+  );
+
+  const setBlock = <B extends StoryBlock>(
+    block: B | undefined,
+    change: Partial<B>,
+    make: () => B,
+  ) => {
+    const current = block ?? make();
+    const next = { ...current, ...change } as B;
+    onChange({
+      ...scene,
+      blocks: block
+        ? scene.blocks.map((b) => (b === block ? next : b))
+        : [...scene.blocks, next],
+    });
+  };
+  const setCopy = (change: Partial<StoryCopyBlock>) =>
+    setBlock(copy, change, () => ({
+      id: `${scene.id}-copy`,
+      type: "copy",
+      slot: "copy",
+      heading: {},
+    }));
+  const setView = (change: Partial<StoryViewBlock>) =>
+    setBlock(view, change, () => ({
+      id: `${scene.id}-view`,
+      type: "view",
+      slot: "stage",
+      view: views?.views[0]?.id ?? "",
+      presentation: "background",
+    }));
+
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="scene-layout">{t("story.layout")}</Label>
+          <NativeSelect
+            id="scene-layout"
+            value={scene.layout}
+            onChange={(event) =>
+              onChange({ ...scene, layout: event.target.value })
+            }
+          >
+            {[...new Set([scene.layout, ...layouts])].map((layout) => (
+              <option key={layout} value={layout}>
+                {layout}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="scene-theme">{t("story.theme")}</Label>
+          <NativeSelect
+            id="scene-theme"
+            value={scene.theme}
+            onChange={(event) =>
+              onChange({ ...scene, theme: event.target.value })
+            }
+          >
+            {Object.keys(story.themes).map((theme) => (
+              <option key={theme} value={theme}>
+                {theme}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <label
+          className="flex items-start gap-2 pt-6 text-sm"
+          title={t("story.preludeHint")}
+        >
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4"
+            checked={scene.role === "prelude"}
+            onChange={(event) => {
+              const { role: _role, ...rest } = scene;
+              onChange(
+                event.target.checked ? { ...rest, role: "prelude" } : rest,
+              );
+            }}
+          />
+          <span>
+            {t("story.prelude")}
+            <span className="block text-xs text-muted-foreground">
+              {t("story.preludeHint")}
+            </span>
+          </span>
+        </label>
+      </div>
+
+      <LocalizedFields
+        id="scene-name"
+        label={t("story.name")}
+        value={scene.name}
+        onChange={(name) => onChange({ ...scene, name })}
+      />
+
+      <section className="grid gap-3 rounded-lg border p-4">
+        <h3 className="text-sm font-semibold">{t("story.text")}</h3>
+        <LocalizedFields
+          id="copy-label"
+          label={t("story.label")}
+          value={copy?.label}
+          onChange={(label) => setCopy({ label })}
+        />
+        <LocalizedFields
+          id="copy-heading"
+          label={t("story.heading")}
+          value={copy?.heading}
+          onChange={(heading) => setCopy({ heading })}
+        />
+        <LocalizedFields
+          id="copy-text"
+          label={t("story.text")}
+          value={copy?.text}
+          multiline
+          onChange={(text) => setCopy({ text })}
+        />
+      </section>
+
+      <section className="grid gap-3 rounded-lg border p-4">
+        <h3 className="text-sm font-semibold">{t("story.view")}</h3>
+        <NativeSelect
+          aria-label={t("story.view")}
+          value={view?.view ?? ""}
+          onChange={(event) => {
+            if (!event.target.value) {
+              onChange({
+                ...scene,
+                blocks: scene.blocks.filter((b) => b !== view),
+              });
+            } else {
+              setView({ view: event.target.value });
+            }
+          }}
+        >
+          <option value="">{t("story.noView")}</option>
+          {views?.views.map((candidate) => (
+            <option key={candidate.id} value={candidate.id}>
+              {candidate.id} · {candidate.type}
+            </option>
+          ))}
+        </NativeSelect>
+        {view && (
+          <>
+            <div className="flex items-center gap-3">
+              {view.poster ? (
+                <img
+                  src={view.poster}
+                  alt=""
+                  className="h-16 w-28 rounded-md border object-cover"
+                />
+              ) : (
+                <span className="grid h-16 w-28 place-items-center rounded-md border border-dashed text-[11px] text-muted-foreground">
+                  {t("story.poster")}
+                </span>
+              )}
+              <div className="grid gap-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPicking(true)}
+                >
+                  {t("story.poster")}
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  {t("story.posterHint")}
+                </p>
+              </div>
+            </div>
+            <LocalizedFields
+              id="view-alt"
+              label={t("story.alt")}
+              value={view.alt}
+              onChange={(alt) => setView({ alt })}
+            />
+            <LocalizedFields
+              id="view-caption"
+              label={t("story.caption")}
+              value={view.caption}
+              onChange={(caption) => setView({ caption })}
+            />
+            <MediaPicker
+              open={picking}
+              onOpenChange={setPicking}
+              locale={locale}
+              imagesOnly
+              onPick={(entry, alt) =>
+                setView({
+                  poster: entry.src,
+                  alt: alt ? { ...view.alt, [locale]: alt } : view.alt,
+                })
+              }
+            />
+          </>
+        )}
+      </section>
+
+      <details className="rounded-lg border p-4">
+        <summary className="cursor-pointer text-sm">
+          {t("story.otherBlocks", { count: String(others.length) })}
+        </summary>
+        <div className="mt-3 grid gap-2">
+          <Label htmlFor="scene-json">{t("story.sceneJson")}</Label>
+          <Textarea
+            id="scene-json"
+            rows={14}
+            className="font-mono text-xs"
+            spellCheck={false}
+            value={sceneJson}
+            onChange={(event) => setSceneJson(event.target.value)}
+          />
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                try {
+                  onChange(JSON.parse(sceneJson) as StoryScene);
+                } catch (error) {
+                  toast.error(t("story.invalidJson"), {
+                    description: (error as Error).message,
+                  });
+                }
+              }}
+            >
+              {t("story.apply")}
+            </Button>
+          </div>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/**
+ * The real story in the site's preview page, on the site's origin: the
+ * editor posts the draft, the page mounts it. No cookie of the editor
+ * reaches it.
+ */
+function StoryPreview({
+  slug,
+  story,
+  views,
+  scene,
+}: {
+  slug: string;
+  story: StoryDocument;
+  views: StoryViewsDocument | undefined;
+  scene?: string;
+}) {
+  const { t, locale } = useI18n();
+  const { status } = useRepo();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [ready, setReady] = useState(false);
+  const siteUrl = status?.siteUrl;
+  const [previewLocale, setPreviewLocale] = useState(
+    site.locales.includes(locale) ? locale : site.defaultLocale,
+  );
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (
+        event.source === frame.current?.contentWindow &&
+        (event.data as { type?: string })?.type === "story-preview-ready"
+      ) {
+        setReady(true);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !views || !siteUrl) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      frame.current?.contentWindow?.postMessage(
+        {
+          type: "story-preview",
+          slug,
+          story,
+          views,
+          locale: previewLocale,
+          labels: PREVIEW_LABELS[previewLocale] ?? PREVIEW_LABELS.en,
+          scene,
+        },
+        new URL(siteUrl).origin,
+      );
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [ready, slug, story, views, scene, previewLocale, siteUrl]);
+
+  if (!siteUrl) {
+    return null;
+  }
+  return (
+    <section className="flex h-full min-h-[560px] flex-col overflow-hidden rounded-xl border bg-card">
+      <div className="flex items-center gap-2 border-b px-3 py-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold">{t("story.preview")}</h2>
+          <p className="truncate text-xs text-muted-foreground">
+            {t("story.previewNote")}
+          </p>
+        </div>
+        <div className="flex rounded-md border p-0.5">
+          {site.locales.map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => setPreviewLocale(code)}
+              aria-pressed={previewLocale === code}
+              className={cn(
+                "rounded px-2 py-0.5 text-xs font-medium text-muted-foreground cursor-pointer",
+                previewLocale === code && "bg-secondary text-foreground",
+              )}
+            >
+              {code.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+      <iframe
+        ref={frame}
+        title={t("story.preview")}
+        src={`${siteUrl}/__preview/story.html`}
+        // Another origin than the editor: scripts run, the session does not reach them.
+        sandbox="allow-scripts allow-same-origin"
+        className="h-full min-h-[520px] w-full flex-1 bg-black"
+      />
+    </section>
+  );
+}
+
+export function StoryEditor({ slug }: { slug: string }) {
+  const { t, locale } = useI18n();
+  const { storyLayouts, watchBuild } = useRepo();
+  const [loading, setLoading] = useState(true);
+  const [storyFile, setStoryFile] = useState<RepoFile>();
+  const [viewsFile, setViewsFile] = useState<RepoFile>();
+  const [dataFiles, setDataFiles] = useState<RepoFile[]>([]);
+  const [story, setStory] = useState<StoryDocument>();
+  const [viewsText, setViewsText] = useState("");
+  const [selected, setSelected] = useState(0);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState(() => window.innerWidth >= 1400);
+  const [dataPath, setDataPath] = useState<string>();
+  const [dataText, setDataText] = useState("");
+  const [newFile, setNewFile] = useState("");
+
+  const base = `stories/${slug}`;
+  const load = async () => {
+    setLoading(true);
+    const [storyResult, viewsResult, listed] = await Promise.all([
+      api.file(`${base}/story.json`).catch(() => undefined),
+      api.file(`${base}/views.json`).catch(() => undefined),
+      api.files(base).catch(() => ({ files: [] as RepoFile[] })),
+    ]);
+    setStoryFile(storyResult);
+    setViewsFile(viewsResult);
+    setDataFiles(
+      listed.files.filter((file) => file.path.startsWith(`${base}/data/`)),
+    );
+    setStory(
+      storyResult
+        ? (JSON.parse(storyResult.content) as StoryDocument)
+        : undefined,
+    );
+    setViewsText(viewsResult?.content ?? "");
+    setDirty(false);
+    setLoading(false);
+  };
+  useEffect(() => {
+    void load();
+  }, [slug]);
+
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    setNavigationGuard(() => window.confirm(t("editor.leave")));
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      setNavigationGuard(undefined);
+    };
+  }, [dirty, t]);
+
+  const views = useMemo(() => {
+    try {
+      return JSON.parse(viewsText) as StoryViewsDocument;
+    } catch {
+      return undefined;
+    }
+  }, [viewsText]);
+
+  const validation = useMemo(() => {
+    if (!story) {
+      return undefined;
+    }
+    if (!views) {
+      return t("story.invalidJson") + " · views.json";
+    }
+    try {
+      parseStoryDocuments(story, views, { layouts: storyLayouts });
+      return undefined;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  }, [story, views, storyLayouts, t]);
+  const warnings = useMemo(
+    () => (story ? qualityChecks(story, t) : []),
+    [story, t],
+  );
+
+  const edit = (next: StoryDocument) => {
+    setStory(next);
+    setDirty(true);
+  };
+  const setScene = (index: number, scene: StoryScene) =>
+    story &&
+    edit({
+      ...story,
+      scenes: story.scenes.map((s, i) => (i === index ? scene : s)),
+    });
+  const moveScene = (index: number, by: -1 | 1) => {
+    if (!story) {
+      return;
+    }
+    const scenes = [...story.scenes];
+    const [scene] = scenes.splice(index, 1);
+    if (!scene) {
+      return;
+    }
+    scenes.splice(index + by, 0, scene);
+    edit({ ...story, scenes });
+    setSelected(index + by);
+  };
+  const addScene = () => {
+    if (!story) {
+      return;
+    }
+    const ids = new Set(story.scenes.map((scene) => scene.id));
+    let n = story.scenes.length + 1;
+    while (ids.has(`scene-${n}`)) {
+      n += 1;
+    }
+    const id = `scene-${n}`;
+    const scene: StoryScene = {
+      id,
+      name: { [site.defaultLocale]: `Scene ${n}` },
+      theme: Object.keys(story.themes)[0] ?? "default",
+      layout:
+        storyLayouts.find((layout) => layout !== "intro") ??
+        storyLayouts[0] ??
+        "left",
+      blocks: [
+        {
+          id: `${id}-copy`,
+          type: "copy",
+          slot: "copy",
+          heading: { [site.defaultLocale]: `Scene ${n}` },
+        },
+      ],
+    };
+    edit({ ...story, scenes: [...story.scenes, scene] });
+    setSelected(story.scenes.length);
+  };
+  const removeScene = (index: number) => {
+    if (!story || story.scenes.length <= 1) {
+      return;
+    }
+    edit({ ...story, scenes: story.scenes.filter((_, i) => i !== index) });
+    setSelected(Math.max(0, index - 1));
+  };
+
+  const commit = async (message: string, actions: CommitAction[]) => {
+    setSaving(true);
+    try {
+      const result = await api.commit(message, actions);
+      toast.success(t("editor.saved"), { description: result.message });
+      watchBuild(result.id);
+      await load();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        toast.error(t("editor.conflict.title"), {
+          description: error.body.paths?.join(", "),
+        });
+      } else {
+        toast.error(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const save = () => {
+    if (!story || !views || validation) {
+      return;
+    }
+    const actions: CommitAction[] = [];
+    const storyContent = json(story);
+    if (storyContent !== storyFile?.content) {
+      actions.push(
+        storyFile?.commit
+          ? {
+              action: "update",
+              path: `${base}/story.json`,
+              content: storyContent,
+              lastCommitId: storyFile.commit.id,
+            }
+          : {
+              action: "create",
+              path: `${base}/story.json`,
+              content: storyContent,
+            },
+      );
+    }
+    if (viewsText !== viewsFile?.content) {
+      actions.push(
+        viewsFile?.commit
+          ? {
+              action: "update",
+              path: `${base}/views.json`,
+              content: viewsText,
+              lastCommitId: viewsFile.commit.id,
+            }
+          : {
+              action: "create",
+              path: `${base}/views.json`,
+              content: viewsText,
+            },
+      );
+    }
+    if (actions.length > 0) {
+      void commit(`story(${slug}): update`, actions);
+    }
+  };
+
+  const createStory = () => {
+    const theme = {
+      background: "#030409",
+      foreground: "#f2f1ee",
+      muted: "#8b8f9c",
+      accent: "#7fd4ff",
+      accentSoft: "rgba(127, 212, 255, 0.18)",
+      surface: "rgba(3, 4, 9, 0.72)",
+    };
+    const skeleton: StoryDocument = {
+      schemaVersion: 1,
+      defaultLocale: site.defaultLocale,
+      title: { [site.defaultLocale]: slug },
+      themes: { default: theme },
+      scenes: [
+        {
+          id: "intro",
+          role: "prelude",
+          name: { [site.defaultLocale]: "Intro" },
+          theme: "default",
+          layout: storyLayouts.includes("left")
+            ? "left"
+            : (storyLayouts[0] ?? "left"),
+          blocks: [
+            {
+              id: "intro-view",
+              type: "view",
+              slot: "stage",
+              view: "globe",
+              presentation: "background",
+            },
+            {
+              id: "intro-copy",
+              type: "copy",
+              slot: "copy",
+              heading: { [site.defaultLocale]: slug },
+            },
+          ],
+        },
+      ],
+    };
+    const skeletonViews: StoryViewsDocument = {
+      schemaVersion: 1,
+      views: [{ id: "globe", type: "projversor", config: { preset: "globe" } }],
+    };
+    void commit(`story(${slug}): create`, [
+      { action: "create", path: `${base}/story.json`, content: json(skeleton) },
+      {
+        action: "create",
+        path: `${base}/views.json`,
+        content: json(skeletonViews),
+      },
+    ]);
+  };
+
+  const numbers = story
+    ? sceneNumbers(story)
+    : new Map<string, number | null>();
+  const scene = story?.scenes[selected];
+  const title = story
+    ? (story.title[locale] ?? story.title[story.defaultLocale] ?? slug)
+    : slug;
+  const crumbs = [
+    { label: t("nav.content") },
+    { label: t("story.title") },
+    { label: slug },
+  ];
+
+  if (loading) {
+    return (
+      <p className="p-8 text-sm text-muted-foreground">{t("common.loading")}</p>
+    );
+  }
+  if (!story) {
+    return (
+      <Page>
+        <PageHeader
+          crumbs={crumbs}
+          title={slug}
+          subtitle={t("story.notFound")}
+        />
+        <Button onClick={createStory} disabled={saving}>
+          <Plus />
+          {t("story.create")}
+        </Button>
+      </Page>
+    );
+  }
+
+  const dataFile = dataFiles.find((file) => file.path === dataPath);
+  const dataValid = (() => {
+    try {
+      JSON.parse(dataText);
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+
+  return (
+    <div
+      className={cn(
+        "mx-auto w-full px-4 py-6 lg:px-8",
+        preview ? "max-w-[1800px]" : "max-w-6xl",
+      )}
+    >
+      <PageHeader
+        crumbs={crumbs}
+        title={title}
+        actions={
+          <>
+            <span
+              className={cn(
+                "mr-1 text-xs",
+                dirty ? "text-warning" : "text-muted-foreground",
+              )}
+              aria-live="polite"
+            >
+              {dirty ? t("editor.unsaved") : t("editor.saved")}
+            </span>
+            <Button
+              variant="outline"
+              onClick={() => setPreview(!preview)}
+              aria-pressed={preview}
+            >
+              {preview ? <EyeOff /> : <Eye />}
+              {t("story.preview")}
+            </Button>
+            <Button
+              onClick={save}
+              disabled={saving || !dirty || Boolean(validation)}
+            >
+              <Send />
+              {saving ? t("editor.saving") : t("story.save")}
+            </Button>
+          </>
+        }
+      />
+
+      <div
+        role="status"
+        className={cn(
+          "mb-4 flex items-start gap-2 rounded-lg border px-4 py-3 text-sm",
+          validation
+            ? "border-destructive/30 bg-destructive/10 text-destructive"
+            : warnings.length
+              ? "border-warning/30 bg-warning/10"
+              : "border-success/30 bg-success/10",
+        )}
+      >
+        {validation ? (
+          <CircleAlert className="mt-0.5 size-4 shrink-0" />
+        ) : (
+          <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />
+        )}
+        <div className="min-w-0">
+          <p className="font-medium">
+            {t("story.qa")} ·{" "}
+            {validation
+              ? validation
+              : warnings.length
+                ? `${t("story.valid")}, ${warnings.length}`
+                : t("story.qaOk")}
+          </p>
+          {!validation && warnings.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-xs text-muted-foreground">
+                {warnings.slice(0, 2).join(" · ")}…
+              </summary>
+              <ul className="mt-1 list-disc pl-5 text-xs">
+                {warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      </div>
+
+      <div
+        className={cn(
+          "grid gap-6",
+          preview && "2xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]",
+        )}
+      >
+        <Tabs defaultValue="scenes">
+          <TabsList>
+            <TabsTrigger value="scenes">
+              {t("story.scenes")} ({story.scenes.length})
+            </TabsTrigger>
+            <TabsTrigger value="views">
+              {t("story.views")} ({views?.views.length ?? "?"})
+            </TabsTrigger>
+            <TabsTrigger value="data">
+              {t("story.data")} ({dataFiles.length})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="scenes" className="mt-4">
+            <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+              <div>
+                <ol className="grid gap-1">
+                  {story.scenes.map((item, index) => {
+                    const n = numbers.get(item.id);
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelected(index)}
+                          aria-current={index === selected}
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent cursor-pointer",
+                            index === selected && "bg-accent font-medium",
+                          )}
+                        >
+                          <span className="w-7 shrink-0 text-xs text-muted-foreground">
+                            {n === null || n === undefined
+                              ? "◆"
+                              : String(n).padStart(2, "0")}
+                          </span>
+                          <span className="truncate">
+                            {item.name[locale] ??
+                              item.name[story.defaultLocale] ??
+                              item.id}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-2"
+                  onClick={addScene}
+                >
+                  <Plus />
+                  {t("story.addScene")}
+                </Button>
+              </div>
+              {scene && (
+                <div className="rounded-xl border bg-card p-4">
+                  <div className="mb-4 flex items-center gap-2">
+                    <code className="text-xs text-muted-foreground">
+                      #{scene.id}
+                    </code>
+                    <div className="flex-1" />
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={selected === 0}
+                      onClick={() => moveScene(selected, -1)}
+                      aria-label={t("story.moveUp")}
+                    >
+                      <ArrowUp />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={selected >= story.scenes.length - 1}
+                      onClick={() => moveScene(selected, 1)}
+                      aria-label={t("story.moveDown")}
+                    >
+                      <ArrowDown />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={story.scenes.length <= 1}
+                      onClick={() => removeScene(selected)}
+                      aria-label={t("story.removeScene")}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                  <SceneForm
+                    key={scene.id}
+                    scene={scene}
+                    story={story}
+                    views={views}
+                    layouts={storyLayouts}
+                    onChange={(next) => setScene(selected, next)}
+                  />
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="views" className="mt-4">
+            <Textarea
+              aria-label="views.json"
+              rows={28}
+              spellCheck={false}
+              className="font-mono text-xs"
+              value={viewsText}
+              onChange={(event) => {
+                setViewsText(event.target.value);
+                setDirty(true);
+              }}
+            />
+          </TabsContent>
+
+          <TabsContent value="data" className="mt-4">
+            <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+              <ul className="grid content-start gap-1">
+                {dataFiles.map((file) => (
+                  <li key={file.path}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDataPath(file.path);
+                        setDataText(file.content);
+                      }}
+                      className={cn(
+                        "w-full truncate rounded-md px-2 py-1.5 text-left font-mono text-xs hover:bg-accent cursor-pointer",
+                        file.path === dataPath && "bg-accent",
+                      )}
+                    >
+                      {file.path.slice(`${base}/data/`.length)}
+                    </button>
+                  </li>
+                ))}
+                <li>
+                  <form
+                    className="mt-2 flex gap-1"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (/^[a-z0-9][a-z0-9._-]*\.json$/.test(newFile)) {
+                        setDataPath(`${base}/data/${newFile}`);
+                        setDataText("{}\n");
+                        setNewFile("");
+                      }
+                    }}
+                  >
+                    <Input
+                      aria-label={t("story.fileName")}
+                      placeholder={t("story.fileName")}
+                      value={newFile}
+                      onChange={(event) =>
+                        setNewFile(event.target.value.toLowerCase())
+                      }
+                      className="h-8 font-mono text-xs"
+                    />
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label={t("story.newFile")}
+                    >
+                      <Plus />
+                    </Button>
+                  </form>
+                </li>
+              </ul>
+              {dataPath && (
+                <div className="grid gap-2">
+                  <div className="flex items-center gap-2 text-xs">
+                    <code>{dataPath}</code>
+                    <span
+                      className={
+                        dataValid ? "text-success" : "text-destructive"
+                      }
+                    >
+                      {dataValid ? t("story.valid") : t("story.invalidJson")}
+                    </span>
+                    <div className="flex-1" />
+                    <Button
+                      size="sm"
+                      disabled={
+                        !dataValid || saving || dataText === dataFile?.content
+                      }
+                      onClick={() =>
+                        void commit(
+                          `story(${slug}): ${dataFile ? "update" : "add"} ${dataPath.split("/").pop()}`,
+                          [
+                            dataFile?.commit
+                              ? {
+                                  action: "update",
+                                  path: dataPath,
+                                  content: dataText,
+                                  lastCommitId: dataFile.commit.id,
+                                }
+                              : {
+                                  action: "create",
+                                  path: dataPath,
+                                  content: dataText,
+                                },
+                          ],
+                        )
+                      }
+                    >
+                      {t("common.save")}
+                    </Button>
+                  </div>
+                  <Textarea
+                    aria-label={dataPath}
+                    rows={26}
+                    spellCheck={false}
+                    className="font-mono text-xs"
+                    value={dataText}
+                    onChange={(event) => setDataText(event.target.value)}
+                  />
+                </div>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        {preview && (
+          <div className="min-w-0 2xl:sticky 2xl:top-20 2xl:h-[calc(100vh-6rem)]">
+            <StoryPreview
+              slug={slug}
+              story={story}
+              views={views}
+              scene={scene?.id}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1,
   "defaultLocale": "en",
-  "fallbackLocales": ["fr"],
+  "fallbackLocales": [
+    "fr"
+  ],
   "title": {
     "en": "Watching the planet move",
     "fr": "Regarder la planète bouger"
@@ -548,7 +550,10 @@
           "widget": "nino-events",
           "config": {
             "data": "data/nino-events.json",
-            "window": [6, 10],
+            "window": [
+              6,
+              10
+            ],
             "dim": 1,
             "text": {
               "title": {

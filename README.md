@@ -98,3 +98,28 @@ const news = defineCollection({
 - **GitLab mode** (`GRIDCMS_MODE=gitlab`) uses a confidential OAuth app and a
   project access token. See `.env.demo`. It has not yet been tested against a
   real instance.
+
+## Stories
+
+A story is a projversor scroll story, written once and shown anywhere:
+
+- **Files.** `stories/<slug>/story.json` and `views.json` (format of
+  [`@fxi/story`](../story)), plus `stories/<slug>/data/*.json` for widgets.
+- **Placement.** Any page, the home page (`content/home/<locale>/home.md`)
+  or the Stories section (`content/stories/<locale>/<slug>.md`) shows a
+  story with `story: <slug>` in its frontmatter. Moving a story from the
+  home page to a page is a one-line change.
+- **Prelude.** A scene with `role: "prelude"` opens the story, unnumbered.
+- **Rendering.** Every page is complete static HTML (`staticModel`):
+  headings, text, sources and fallback images (`poster`, `alt`, `caption`
+  on view blocks). The island `/islands/boot.js` (0.7 KB) loads the live
+  story only with JS, WebGL2, no reduced motion and no `?fallback`. The
+  static text comes back if the first view fails.
+- **Editor.** `/stories/<slug>` in GRID-cms: scenes with EN/FR side by side,
+  prelude role, layout, theme, view and fallback image; views and data as
+  validated JSON; quality checks; a live preview served by the site
+  (`/__preview/story.html`, another origin than the editor), fed with the
+  draft through `postMessage`.
+
+The example site builds its islands with `npm run build:islands -w
+examples/site` (`dist-islands/`); `npm run dev` serves them in the demo.

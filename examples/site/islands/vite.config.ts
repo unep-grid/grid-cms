@@ -15,6 +15,7 @@ export default defineConfig({
       entry: {
         boot: resolve(here, "boot.ts"),
         story: resolve(here, "story.ts"),
+        preview: resolve(here, "preview.ts"),
       },
       formats: ["es"],
       fileName: (_format, name) => `${name}.js`,

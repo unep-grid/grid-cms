@@ -90,7 +90,8 @@ export function createApp(deps: AppDeps) {
         imgSrc: ["'self'", "data:", "blob:"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         scriptSrc: ["'self'"],
-        frameSrc: ["'self'"],
+        // The story preview page lives on the site's origin, not ours.
+        frameSrc: ["'self'", ...previewOrigin(env)],
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
         baseUri: ["'none'"],
@@ -199,7 +200,13 @@ export function createApp(deps: AppDeps) {
     await next();
   });
 
-  app.get("/api/me", (c) => c.json({ user: c.get("user"), mode: env.mode }));
+  app.get("/api/me", (c) =>
+    c.json({
+      user: c.get("user"),
+      mode: env.mode,
+      storyLayouts: env.storyLayouts,
+    }),
+  );
 
   app.get("/api/files", async (c) => {
     const dir = c.req.query("dir") ?? "content";
@@ -507,4 +514,13 @@ export function mediaRoutes(store: Store) {
     });
   });
   return routes;
+}
+
+/** Origin of the site's story preview page, framed by the editor. */
+function previewOrigin(env: Env): string[] {
+  try {
+    return [new URL(siteUrl(env)).origin];
+  } catch {
+    return [];
+  }
 }

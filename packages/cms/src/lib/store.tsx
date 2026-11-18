@@ -21,6 +21,8 @@ import { groupDocs, type Doc } from "./content";
 interface RepoState {
   user: User;
   mode: string;
+  /** Scene layouts the site renders, from the server. */
+  storyLayouts: string[];
   files: RepoFile[];
   docs: Doc[];
   media: MediaEntry[];
@@ -37,10 +39,12 @@ const RepoContext = createContext<RepoState | undefined>(undefined);
 export function RepoProvider({
   user,
   mode,
+  storyLayouts,
   children,
 }: {
   user: User;
   mode: string;
+  storyLayouts: string[];
   children: ReactNode;
 }) {
   const [files, setFiles] = useState<RepoFile[]>([]);
@@ -86,6 +90,7 @@ export function RepoProvider({
     () => ({
       user,
       mode,
+      storyLayouts,
       files,
       docs: groupDocs(files),
       media,
@@ -98,6 +103,7 @@ export function RepoProvider({
     [
       user,
       mode,
+      storyLayouts,
       files,
       media,
       status,
