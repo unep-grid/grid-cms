@@ -526,7 +526,14 @@ function StoryPreview({
   );
 }
 
-export function StoryEditor({ slug }: { slug: string }) {
+export function StoryEditor({
+  slug,
+  embedded = false,
+}: {
+  slug: string;
+  /** Inside a page's editor (Story tab): no breadcrumbs, smaller title. */
+  embedded?: boolean;
+}) {
   const { t, locale } = useI18n();
   const { storyLayouts, watchBuild } = useRepo();
   const [loading, setLoading] = useState(true);
@@ -835,13 +842,13 @@ export function StoryEditor({ slug }: { slug: string }) {
   return (
     <div
       className={cn(
-        "mx-auto w-full px-4 py-6 lg:px-8",
-        preview ? "max-w-[1800px]" : "max-w-6xl",
+        !embedded && "mx-auto w-full px-4 py-6 lg:px-8",
+        !embedded && (preview ? "max-w-[1800px]" : "max-w-6xl"),
       )}
     >
       <PageHeader
-        crumbs={crumbs}
-        title={title}
+        crumbs={embedded ? [] : crumbs}
+        title={embedded ? <span className="text-lg">{title}</span> : title}
         actions={
           <>
             <span

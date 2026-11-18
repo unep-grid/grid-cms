@@ -34,8 +34,10 @@ export async function loadEntryStory(
   entry: Entry,
   { read }: LoadContext,
 ): Promise<LoadedStory | undefined> {
-  const slug = (entry.data as { story?: string }).story;
-  if (!slug) {
+  const { story: slug, type } = entry.data as { story?: string; type?: string };
+  // Only a story page shows its story; a leftover field on another type
+  // loads nothing.
+  if (!slug || (type !== undefined && type !== "story")) {
     return undefined;
   }
   const json = async (file: string) => {

@@ -232,3 +232,24 @@ main.has-story > .prose {
 .story.is-live .story-static[hidden] {
   display: none;
 }
+
+/* An embedded app: full width, framed. */
+.embed {
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 4vw, 2.5rem);
+  max-width: 80rem;
+}
+
+.embed iframe {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--bg);
+}
+
+.embed figcaption {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}

@@ -24,6 +24,7 @@ import {
 import { FieldsForm } from "@/editor/FieldsForm";
 import { MarkdownEditor } from "@/editor/MarkdownEditor";
 import { PreviewPane } from "@/editor/PreviewPane";
+import { StoryEditor } from "@/pages/StoryEditor";
 import {
   ApiError,
   api,
@@ -142,6 +143,7 @@ export function Editor({
   const [deleting, setDeleting] = useState(false);
   const [history, setHistory] = useState<CommitInfo[]>([]);
   const [editorVersion, setEditorVersion] = useState(0);
+  const [pageTab, setPageTab] = useState<"page" | "story">("page");
   const [intent, setIntent] = useState<{ publish?: boolean }>({});
 
   // Sync drafts with the repo, keeping unsaved work.
@@ -241,8 +243,17 @@ export function Editor({
     },
     [activeLocale],
   );
-  const setField = (name: string, value: unknown) =>
-    current && update({ data: { ...current.data, [name]: value } });
+  const setField = (name: string, value: unknown) => {
+    if (!current) {
+      return;
+    }
+    const data = { ...current.data, [name]: value };
+    // A page turning into a story gets its own story folder by default.
+    if (name === "type" && value === "story" && !data.story) {
+      data.story = docKey;
+    }
+    update({ data });
+  };
 
   const previewDrafts = useMemo(
     () =>
@@ -436,6 +447,11 @@ export function Editor({
       : undefined;
   const missing = site.locales.filter((code) => !drafts[code]);
   const title = String(current.data.title ?? "");
+  // A story page edits its story in a second tab.
+  const storySlug =
+    current.data.type === "story" && typeof current.data.story === "string"
+      ? current.data.story
+      : undefined;
 
   return (
     <div
@@ -585,12 +601,37 @@ export function Editor({
         </div>
       )}
 
+      {storySlug && (
+        <div className="mb-4 flex gap-1 rounded-lg bg-muted p-1" role="tablist">
+          {(["page", "story"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={pageTab === tab}
+              onClick={() => setPageTab(tab)}
+              className={cn(
+                "flex-1 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground cursor-pointer sm:flex-none",
+                pageTab === tab && "bg-card text-foreground shadow-sm",
+              )}
+            >
+              {t(tab === "page" ? "editor.tabPage" : "editor.tabStory")}
+            </button>
+          ))}
+        </div>
+      )}
+      {storySlug && pageTab === "story" && (
+        <StoryEditor key={storySlug} slug={storySlug} embedded />
+      )}
+
       <div
         className={cn(
           "grid gap-6",
           preview
             ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
             : "lg:grid-cols-[minmax(0,1fr)_300px]",
+          // Kept mounted under the Story tab: the page draft stays as is.
+          storySlug && pageTab === "story" && "hidden",
         )}
       >
         <div className="min-w-0 space-y-4">

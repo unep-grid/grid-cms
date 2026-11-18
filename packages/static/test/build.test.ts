@@ -26,17 +26,17 @@ describe("build (example site)", async () => {
 
   it("renders entries, indexes, redirect and sitemap", () => {
     expect([...result.pages.keys()].sort()).toEqual([
+      "en/2026-11-planet/index.html",
       "en/about/index.html",
       "en/index.html",
       "en/news/el-nino-returns/index.html",
       "en/news/index.html",
-      "en/stories/2026-11-planet/index.html",
       "en/stories/index.html",
+      "fr/2026-11-planet/index.html",
       "fr/about/index.html",
       "fr/index.html",
       "fr/news/index.html",
       "fr/news/le-retour-d-el-nino/index.html",
-      "fr/stories/2026-11-planet/index.html",
       "fr/stories/index.html",
       "index.html",
       "sitemap.xml",
@@ -101,10 +101,24 @@ describe("build (example site)", async () => {
     expect(page("en/about/index.html")).not.toContain("data-island");
   });
 
+  it("renders the chosen home page at /{locale}/, its own URL redirects", () => {
+    // content/site.json picks the story page as the home page.
+    expect(page("fr/index.html")).toContain('data-island="story"');
+    expect(page("fr/2026-11-planet/index.html")).toContain(
+      'http-equiv="refresh" content="0; url=/fr/"',
+    );
+    // Links follow: the Stories list and the translations point at the root.
+    expect(page("fr/stories/index.html")).toContain('<a href="/fr/">');
+    expect(page("fr/index.html")).toContain('hreflang="en" href="/en/"');
+    // Redirects stay out of the sitemap.
+    expect(page("sitemap.xml")).not.toContain("2026-11-planet");
+    expect(page("sitemap.xml")).toContain(
+      "<loc>https://next.unepgrid.ch/fr/</loc>",
+    );
+  });
+
   it("ships the files of published stories only", () => {
     expect(site.assets?.(result.entries)).toEqual([
-      "stories/2026-11-planet",
-      "stories/2026-11-planet",
       "stories/2026-11-planet",
       "stories/2026-11-planet",
     ]);
@@ -121,7 +135,7 @@ describe("stories", () => {
     const source = memorySource(
       {
         "content/pages/en/broken.md":
-          "---\ntitle: Broken\nstatus: published\nstory: missing\n---\n",
+          "---\ntitle: Broken\nstatus: published\ntype: story\nstory: missing\n---\n",
       },
       fsSource(root),
     );
@@ -133,6 +147,57 @@ describe("stories", () => {
       }),
     ]);
     expect(pages.has("en/broken/index.html")).toBe(false);
+  });
+});
+
+describe("page types", () => {
+  const page = (frontmatter: string) =>
+    memorySource(
+      {
+        "content/pages/en/x.md": `---\ntitle: X\nstatus: published\n${frontmatter}\n---\n`,
+      },
+      fsSource(root),
+    );
+
+  it("frames an allowed app, sandboxed", async () => {
+    const { issues, pages } = await build(
+      site,
+      page(
+        "type: embed\nembed: https://app.mapx.org/?views=abc\nembedHeight: 600",
+      ),
+    );
+    expect(issues).toEqual([]);
+    const html = pages.get("en/x/index.html") ?? "";
+    expect(html).toContain('src="https://app.mapx.org/?views=abc"');
+    expect(html).toContain("sandbox=");
+    expect(html).toContain("height:600px");
+  });
+
+  it.each([
+    ["another host", "type: embed\nembed: https://evil.example/"],
+    ["http", "type: embed\nembed: http://app.mapx.org/"],
+    ["no address", "type: embed"],
+    ["a story page without its story", "type: story"],
+  ])("refuses %s", async (_name, frontmatter) => {
+    const { issues, pages } = await build(site, page(frontmatter));
+    expect(issues.map((issue) => issue.path)).toEqual([
+      "content/pages/en/x.md",
+    ]);
+    expect(pages.has("en/x/index.html")).toBe(false);
+  });
+
+  it("reports a home page that does not exist", async () => {
+    const source = memorySource(
+      { "content/site.json": '{ "home": "nowhere" }' },
+      fsSource(root),
+    );
+    const { issues } = await build(site, source);
+    expect(issues).toEqual([
+      expect.objectContaining({
+        path: "content/site.json",
+        message: expect.stringMatching(/nowhere/),
+      }),
+    ]);
   });
 });
 

@@ -136,145 +136,153 @@ export function FieldsForm({
 }) {
   return (
     <div className="grid gap-4">
-      {fields.map((field) => {
-        const id = `field-${field.name}`;
-        const value = data[field.name];
-        const label = (
-          <Label htmlFor={id}>
-            {humanize(field.name)}
-            {field.required && <span className="text-destructive"> *</span>}
-          </Label>
-        );
-        let control;
-        switch (field.kind) {
-          case "text":
-            control = (
-              <Textarea
-                id={id}
-                rows={3}
-                maxLength={field.maxLength}
-                value={typeof value === "string" ? value : ""}
-                onChange={(event) => onChange(field.name, event.target.value)}
-              />
-            );
-            break;
-          case "enum":
-            control = (
-              <NativeSelect
-                id={id}
-                value={String(value ?? "")}
-                onChange={(event) =>
-                  onChange(field.name, event.target.value || undefined)
-                }
-              >
-                {!field.required && <option value="">—</option>}
-                {field.options?.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </NativeSelect>
-            );
-            break;
-          case "date":
-            control = (
-              <Input
-                id={id}
-                type="date"
-                value={toDateInput(value)}
-                onChange={(event) =>
-                  onChange(field.name, event.target.value || undefined)
-                }
-              />
-            );
-            break;
-          case "tags":
-            control = (
-              <Input
-                id={id}
-                placeholder="Comma, separated"
-                value={Array.isArray(value) ? value.join(", ") : ""}
-                onChange={(event) =>
-                  onChange(
-                    field.name,
-                    event.target.value
-                      .split(",")
-                      .map((item) => item.trim())
-                      .filter(Boolean),
-                  )
-                }
-              />
-            );
-            break;
-          case "boolean":
-            control = (
-              <input
-                id={id}
-                type="checkbox"
-                className="size-4"
-                checked={value === true}
-                onChange={(event) => onChange(field.name, event.target.checked)}
-              />
-            );
-            break;
-          case "number":
-            control = (
-              <Input
-                id={id}
-                type="number"
-                value={typeof value === "number" ? value : ""}
-                onChange={(event) =>
-                  onChange(
-                    field.name,
-                    event.target.value === ""
-                      ? undefined
-                      : Number(event.target.value),
-                  )
-                }
-              />
-            );
-            break;
-          case "story":
-            control = (
-              <StoryField
-                id={id}
-                value={value}
-                onChange={(next) => onChange(field.name, next)}
-              />
-            );
-            break;
-          case "image":
-            control = (
-              <ImageField
-                id={id}
-                value={value}
-                locale={locale}
-                onChange={(next) => onChange(field.name, next)}
-              />
-            );
-            break;
-          default:
-            control = (
-              <Input
-                id={id}
-                maxLength={field.maxLength}
-                value={typeof value === "string" ? value : ""}
-                onChange={(event) => onChange(field.name, event.target.value)}
-              />
-            );
-        }
-        return (
-          <div key={field.name} className="grid gap-1.5">
-            {label}
-            {control}
-            {field.description && (
-              <p className="text-xs text-muted-foreground">
-                {field.description}
-              </p>
-            )}
-          </div>
-        );
-      })}
+      {fields
+        .filter((field) =>
+          Object.entries(field.when ?? {}).every(
+            ([name, expected]) => (data[name] ?? "") === expected,
+          ),
+        )
+        .map((field) => {
+          const id = `field-${field.name}`;
+          const value = data[field.name];
+          const label = (
+            <Label htmlFor={id}>
+              {humanize(field.name)}
+              {field.required && <span className="text-destructive"> *</span>}
+            </Label>
+          );
+          let control;
+          switch (field.kind) {
+            case "text":
+              control = (
+                <Textarea
+                  id={id}
+                  rows={3}
+                  maxLength={field.maxLength}
+                  value={typeof value === "string" ? value : ""}
+                  onChange={(event) => onChange(field.name, event.target.value)}
+                />
+              );
+              break;
+            case "enum":
+              control = (
+                <NativeSelect
+                  id={id}
+                  value={String(value ?? "")}
+                  onChange={(event) =>
+                    onChange(field.name, event.target.value || undefined)
+                  }
+                >
+                  {!field.required && <option value="">—</option>}
+                  {field.options?.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </NativeSelect>
+              );
+              break;
+            case "date":
+              control = (
+                <Input
+                  id={id}
+                  type="date"
+                  value={toDateInput(value)}
+                  onChange={(event) =>
+                    onChange(field.name, event.target.value || undefined)
+                  }
+                />
+              );
+              break;
+            case "tags":
+              control = (
+                <Input
+                  id={id}
+                  placeholder="Comma, separated"
+                  value={Array.isArray(value) ? value.join(", ") : ""}
+                  onChange={(event) =>
+                    onChange(
+                      field.name,
+                      event.target.value
+                        .split(",")
+                        .map((item) => item.trim())
+                        .filter(Boolean),
+                    )
+                  }
+                />
+              );
+              break;
+            case "boolean":
+              control = (
+                <input
+                  id={id}
+                  type="checkbox"
+                  className="size-4"
+                  checked={value === true}
+                  onChange={(event) =>
+                    onChange(field.name, event.target.checked)
+                  }
+                />
+              );
+              break;
+            case "number":
+              control = (
+                <Input
+                  id={id}
+                  type="number"
+                  value={typeof value === "number" ? value : ""}
+                  onChange={(event) =>
+                    onChange(
+                      field.name,
+                      event.target.value === ""
+                        ? undefined
+                        : Number(event.target.value),
+                    )
+                  }
+                />
+              );
+              break;
+            case "story":
+              control = (
+                <StoryField
+                  id={id}
+                  value={value}
+                  onChange={(next) => onChange(field.name, next)}
+                />
+              );
+              break;
+            case "image":
+              control = (
+                <ImageField
+                  id={id}
+                  value={value}
+                  locale={locale}
+                  onChange={(next) => onChange(field.name, next)}
+                />
+              );
+              break;
+            default:
+              control = (
+                <Input
+                  id={id}
+                  maxLength={field.maxLength}
+                  value={typeof value === "string" ? value : ""}
+                  onChange={(event) => onChange(field.name, event.target.value)}
+                />
+              );
+          }
+          return (
+            <div key={field.name} className="grid gap-1.5">
+              {label}
+              {control}
+              {field.description && (
+                <p className="text-xs text-muted-foreground">
+                  {field.description}
+                </p>
+              )}
+            </div>
+          );
+        })}
     </div>
   );
 }

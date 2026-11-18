@@ -16,6 +16,7 @@ import {
 import {
   MAX_STORY_FILE_BYTES,
   MEDIA_MANIFEST,
+  SITE_SETTINGS,
   isReadable,
   isStoryJson,
   isWritable,
@@ -297,12 +298,40 @@ export function createApp(deps: AppDeps) {
     if (new Set(actions.map((action) => action.path)).size !== actions.length) {
       return c.json({ error: "each path may appear once" }, 400);
     }
-    const invalid = await validateStoryActions(actions);
+    const invalid =
+      validateSettings(actions) ?? (await validateStoryActions(actions));
     if (invalid) {
       return c.json({ error: invalid }, 400);
     }
     return commit(c, message, actions);
   });
+
+  /** `content/site.json`: `{ "home": "<page key>" }`, nothing else. */
+  const validateSettings = (actions: CommitAction[]): string | undefined => {
+    const action = actions.find(
+      (candidate) => candidate.path === SITE_SETTINGS,
+    );
+    if (!action) {
+      return undefined;
+    }
+    if (action.action === "delete") {
+      return `${SITE_SETTINGS} cannot be deleted`;
+    }
+    try {
+      const settings = JSON.parse(action.content) as unknown;
+      const ok =
+        typeof settings === "object" &&
+        settings !== null &&
+        !Array.isArray(settings) &&
+        Object.keys(settings).every((key) => key === "home") &&
+        (!("home" in settings) ||
+          (typeof settings.home === "string" &&
+            /^[a-z0-9][a-z0-9-]*$/.test(settings.home)));
+      return ok ? undefined : `${SITE_SETTINGS}: expected { "home": "<page>" }`;
+    } catch (error) {
+      return `${SITE_SETTINGS}: invalid JSON (${(error as Error).message})`;
+    }
+  };
 
   /**
    * Story files are JSON under a size cap; a story's two documents must

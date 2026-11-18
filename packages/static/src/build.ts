@@ -177,6 +177,10 @@ export async function build(
 ): Promise<BuildResult> {
   const { entries, issues } = await loadEntries(site, source, options);
   const pages = new Map<string, string>();
+  /** Files that only redirect: kept out of the sitemap. */
+  const redirects = new Set<string>();
+  // The chosen home page moves to `/{locale}/`; its own URL redirects there.
+  const homeRedirects = await applyHomePage(site, source, entries, issues);
 
   const addPage = (url: string, html: string) => {
     const file = outputPath(url);
@@ -229,14 +233,82 @@ export async function build(
     }
   }
 
-  addPage(
+  const addRedirect = (from: string, to: string) => {
+    addPage(from, redirectPage(to));
+    redirects.add(outputPath(from));
+  };
+  for (const [from, to] of homeRedirects) {
+    addRedirect(from, to);
+  }
+  addRedirect(
     "/",
-    redirectPage(
-      fillRoute(site.home ?? "/{locale}/", { locale: site.defaultLocale }),
+    fillRoute(site.home ?? "/{locale}/", { locale: site.defaultLocale }),
+  );
+  addPage(
+    "/sitemap.xml",
+    sitemap(
+      site,
+      [...pages.keys()].filter((file) => !redirects.has(file)),
     ),
   );
-  addPage("/sitemap.xml", sitemap(site, [...pages.keys()]));
   return { pages, entries, issues };
+}
+
+/**
+ * Moves the home page chosen in the settings file to `/{locale}/`: its
+ * entries get that URL (links follow), translations point at the other
+ * locales' roots. Returns the redirects from the entries' own URLs.
+ */
+async function applyHomePage(
+  site: SiteConfig,
+  source: ContentSource,
+  entries: Entry[],
+  issues: BuildIssue[],
+): Promise<Map<string, string>> {
+  const redirects = new Map<string, string>();
+  const home = site.homePage;
+  if (!home) {
+    return redirects;
+  }
+  let key: unknown;
+  try {
+    const settings = JSON.parse(await source.read(home.settings)) as Record<
+      string,
+      unknown
+    >;
+    key = settings[home.field ?? "home"];
+  } catch (error) {
+    if (!/not found|ENOENT/i.test((error as Error).message)) {
+      issues.push({ path: home.settings, message: (error as Error).message });
+    }
+    return redirects;
+  }
+  if (typeof key !== "string" || key === "") {
+    return redirects;
+  }
+  const chosen = entries.filter(
+    (entry) =>
+      entry.collection === home.collection &&
+      (entry.data.translationKey ?? entry.slug) === key,
+  );
+  if (chosen.length === 0) {
+    issues.push({
+      path: home.settings,
+      message: `Home page "${key}" is not a published ${home.collection} entry`,
+    });
+    return redirects;
+  }
+  const root = (locale: string) => fillRoute("/{locale}/", { locale });
+  for (const entry of chosen) {
+    redirects.set(entry.url, root(entry.locale));
+    entry.url = root(entry.locale);
+  }
+  for (const entry of chosen) {
+    entry.translations = Object.fromEntries(
+      Object.keys(entry.translations).map((locale) => [locale, root(locale)]),
+    );
+  }
+  return redirects;
 }
 
 function redirectPage(target: string): string {

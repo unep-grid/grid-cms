@@ -86,6 +86,12 @@ export interface SiteConfig {
   collections: Record<string, CollectionConfig>;
   /** Where `/` redirects, with `{locale}`; defaults to `/{locale}/`. */
   home?: string;
+  /**
+   * The home page: one entry of `collection`, chosen in a JSON settings file
+   * (`{ "home": "<translationKey or slug>" }`), rendered at `/{locale}/`.
+   * Its own URL redirects there, and links to it point there.
+   */
+  homePage?: { collection: string; settings: string; field?: string };
   /** Static files copied verbatim into the output (CI only). */
   publicDir?: string;
   /**

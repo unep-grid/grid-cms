@@ -1,6 +1,11 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource preact */
-import type { BaseData, EntryTemplate, ListTemplate } from "@fxi/gridstatic";
+import type {
+  BaseData,
+  Entry,
+  EntryTemplate,
+  ListTemplate,
+} from "@fxi/gridstatic";
 import { loadedStory } from "../stories.ts";
 import { Layout, formatDate } from "./layout.tsx";
 import { StoryEmbed } from "./story.tsx";
@@ -12,7 +17,10 @@ type NewsData = BaseData & {
 };
 
 type StoryData = BaseData & {
+  type: "page" | "story" | "embed";
   story?: string;
+  embed?: string;
+  embedHeight?: number;
   summary?: string;
   image?: string;
 };
@@ -49,37 +57,60 @@ export const NewsIndex: ListTemplate<NewsData> = ({ items, ...context }) => (
   </Layout>
 );
 
+/** An app from an allowed host, sandboxed: it cannot reach our pages. */
+function EmbedFrame({ entry }: { entry: Entry<StoryData> }) {
+  return (
+    <figure class="embed">
+      <iframe
+        src={entry.data.embed}
+        title={entry.data.title}
+        loading="lazy"
+        referrerpolicy="strict-origin-when-cross-origin"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+        allow="fullscreen"
+        style={{ height: `${entry.data.embedHeight ?? 720}px` }}
+      />
+      <figcaption>
+        <a href={entry.data.embed} rel="noopener noreferrer">
+          {entry.data.title}
+        </a>
+      </figcaption>
+    </figure>
+  );
+}
+
 /**
- * A standard page, or a page showing a story (`story: <slug>`): the story,
- * then the Markdown body, if any.
+ * Every page, by type: Markdown (`page`), a story (`story`) or an embedded
+ * app (`embed`). The Markdown body follows the story or the frame.
  */
-export const StaticPage: EntryTemplate<StoryData> = ({ entry, ...context }) => {
-  const story = loadedStory(entry);
+export const Page: EntryTemplate<StoryData> = ({ entry, ...context }) => {
+  const story = entry.data.type === "story" ? loadedStory(entry) : undefined;
+  const body = entry.body.trim() && (
+    <div class="prose" dangerouslySetInnerHTML={{ __html: entry.html }} />
+  );
   return (
     <Layout {...context} title={entry.data.title} story={Boolean(story)}>
       {story ? (
         <StoryEmbed story={story} locale={entry.locale} />
       ) : (
-        <h1>{entry.data.title}</h1>
+        <div class="page-head">
+          <h1>{entry.data.title}</h1>
+        </div>
       )}
-      {entry.body.trim() && (
-        <div class="prose" dangerouslySetInnerHTML={{ __html: entry.html }} />
+      {entry.data.type === "embed" && entry.data.embed && (
+        <EmbedFrame entry={entry} />
       )}
+      {body}
     </Layout>
   );
 };
-
-/** The home page: a story, or standard content. Same rules as a page. */
-export const HomePage = StaticPage;
-
-/** A story of the Stories section. */
-export const StoryPage = StaticPage;
 
 const STORIES_TITLE: Record<string, string> = {
   en: "Stories",
   fr: "Stories",
 };
 
+/** `/{locale}/stories/`: the story pages, whatever their place in menus. */
 export const StoriesIndex: ListTemplate<StoryData> = ({
   items,
   ...context
@@ -87,15 +118,17 @@ export const StoriesIndex: ListTemplate<StoryData> = ({
   <Layout {...context} title={STORIES_TITLE[context.locale] ?? "Stories"}>
     <h1>{STORIES_TITLE[context.locale]}</h1>
     <ul class="cards">
-      {items.map((item) => (
-        <li>
-          {item.data.image && (
-            <img src={item.data.image} alt="" loading="lazy" />
-          )}
-          <a href={item.url}>{item.data.title}</a>
-          {item.data.summary && <p>{item.data.summary}</p>}
-        </li>
-      ))}
+      {items
+        .filter((item) => item.data.type === "story")
+        .map((item) => (
+          <li>
+            {item.data.image && (
+              <img src={item.data.image} alt="" loading="lazy" />
+            )}
+            <a href={item.url}>{item.data.title}</a>
+            {item.data.summary && <p>{item.data.summary}</p>}
+          </li>
+        ))}
     </ul>
   </Layout>
 );

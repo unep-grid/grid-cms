@@ -85,6 +85,7 @@ export async function localRepo(dir: string, seed: string): Promise<Repo> {
       "content",
       "stories",
       "stories.ts",
+      "embeds.ts",
       "public",
       "templates",
       "gridcms.config.ts",

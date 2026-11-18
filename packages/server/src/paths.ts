@@ -8,6 +8,8 @@ const STORY_DOCUMENT =
 const STORY_DATA =
   /^stories\/[a-z0-9][a-z0-9-]*\/data\/[a-z0-9][a-z0-9._-]*\.json$/;
 export const MEDIA_MANIFEST = "media.json";
+/** Site settings the editor writes: the home page. */
+export const SITE_SETTINGS = "content/site.json";
 
 /** Size cap of one story JSON file, bytes. Big data belongs on S3. */
 export const MAX_STORY_FILE_BYTES = 2 * 1024 * 1024;
@@ -16,6 +18,7 @@ export function isWritable(path: string): boolean {
   return (
     CONTENT.test(path) ||
     path === MEDIA_MANIFEST ||
+    path === SITE_SETTINGS ||
     STORY_DOCUMENT.test(path) ||
     (STORY_DATA.test(path) && !path.includes(".."))
   );

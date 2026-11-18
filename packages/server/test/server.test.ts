@@ -414,3 +414,10 @@ describe("stories", () => {
     expect(good.status).toBe(200);
   });
 });
+
+describe("site settings", () => {
+  it("only allows a home page key", () => {
+    expect(isWritable("content/site.json")).toBe(true);
+    expect(isWritable("content/other.json")).toBe(false);
+  });
+});

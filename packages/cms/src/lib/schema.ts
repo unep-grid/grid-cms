@@ -17,6 +17,8 @@ export interface Field {
   options?: string[];
   maxLength?: number;
   description?: string;
+  /** Shown only when other fields hold these values, e.g. `{ type: "story" }`. */
+  when?: Record<string, string>;
 }
 
 /** Edited elsewhere in the editor (title bar, publish box, hidden). */
@@ -81,7 +83,11 @@ export function fieldsOf(schema: z.ZodType): Field[] {
     const innerDef = internals(inner)._zod.def;
     const description =
       typeof meta.description === "string" ? meta.description : undefined;
-    const base = { name, required, description };
+    const when =
+      meta.when && typeof meta.when === "object"
+        ? (meta.when as Record<string, string>)
+        : undefined;
+    const base = { name, required, description, when };
     if (meta.widget === "story") {
       fields.push({ ...base, kind: "story" });
     } else if (meta.widget === "image") {

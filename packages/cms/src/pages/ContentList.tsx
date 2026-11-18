@@ -1,11 +1,23 @@
-import { FileText, LayoutGrid, List, Plus, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import {
+  AppWindow,
+  FileText,
+  Globe,
+  LayoutGrid,
+  List,
+  Plus,
+  Search,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { LocaleChip, Page, PageHeader, StatusBadge } from "@/components/common";
 import { NewEntryDialog } from "@/components/NewEntryDialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
+import { ApiError, api, type RepoFile } from "@/lib/api";
 import { docTitle, site, type Doc } from "@/lib/content";
-import { formatDate, useI18n } from "@/lib/i18n";
+import { formatDate, useI18n, type MessageKey } from "@/lib/i18n";
+import { fieldsOf } from "@/lib/schema";
 import { Link, navigate } from "@/lib/router";
 import { useRepo } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -47,6 +59,72 @@ function Thumb({ doc, className }: { doc: Doc; className?: string }) {
   );
 }
 
+const TYPE_ICONS: Record<string, typeof FileText> = {
+  page: FileText,
+  story: Globe,
+  embed: AppWindow,
+};
+
+function TypeBadge({ type }: { type: string }) {
+  const { t } = useI18n();
+  const Icon = TYPE_ICONS[type] ?? FileText;
+  const known = ["page", "story", "embed"].includes(type);
+  return (
+    <Badge variant={type === "page" ? "muted" : "outline"}>
+      <Icon className="size-3" />
+      {known ? t(`type.${type}` as MessageKey) : type}
+    </Badge>
+  );
+}
+
+/**
+ * The home page, from the site settings file: one key, so two pages can
+ * never both be home. Changing it is a one-line commit.
+ */
+function useHomePage(enabled: boolean) {
+  const { t, locale } = useI18n();
+  const { watchBuild } = useRepo();
+  const path = site.homePage?.settings ?? "content/site.json";
+  const field = site.homePage?.field ?? "home";
+  const [file, setFile] = useState<RepoFile>();
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (enabled) {
+      api.file(path).then(setFile, () => setFile(undefined));
+    }
+  }, [enabled, path]);
+
+  const settings = (() => {
+    try {
+      return file ? (JSON.parse(file.content) as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  })();
+
+  const setHome = async (doc: Doc) => {
+    const content = `${JSON.stringify({ ...settings, [field]: doc.key }, null, 2)}\n`;
+    setSaving(true);
+    try {
+      const commit = await api.commit(`site: home page is ${doc.key}`, [
+        file?.commit
+          ? { action: "update", path, content, lastCommitId: file.commit.id }
+          : { action: "create", path, content },
+      ]);
+      toast.success(t("list.homeSet", { title: docTitle(doc, locale) }));
+      setFile(await api.file(path));
+      watchBuild(commit.id);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : String(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return { home: { key: settings[field] }, setHome, saving };
+}
+
 function localeState(doc: Doc, locale: string) {
   const file = doc.files[locale];
   if (!file) {
@@ -66,6 +144,11 @@ export function ContentList({ collection }: { collection: string }) {
   const [creating, setCreating] = useState(false);
   const config = site.collections[collection];
   const label = config?.label[locale] ?? collection;
+  const hasType = config
+    ? fieldsOf(config.schema).some((f) => f.name === "type")
+    : false;
+  const homeEnabled = site.homePage?.collection === collection;
+  const { home, setHome, saving: savingHome } = useHomePage(homeEnabled);
 
   const items = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -202,7 +285,15 @@ export function ContentList({ collection }: { collection: string }) {
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
+                {homeEnabled && (
+                  <th className="w-16 px-4 py-2.5 text-center font-medium">
+                    {t("list.home")}
+                  </th>
+                )}
                 <th className="px-4 py-2.5 font-medium">{t("list.title")}</th>
+                {hasType && (
+                  <th className="px-4 py-2.5 font-medium">{t("list.type")}</th>
+                )}
                 <th className="px-4 py-2.5 font-medium">
                   {t("list.languages")}
                 </th>
@@ -224,6 +315,25 @@ export function ContentList({ collection }: { collection: string }) {
                       navigate(`/content/${collection}/${doc.key}`)
                     }
                   >
+                    {homeEnabled && (
+                      <td
+                        className="px-4 py-2.5 text-center"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <input
+                          type="radio"
+                          name="home-page"
+                          className="size-4 cursor-pointer accent-[var(--highlight)]"
+                          checked={home.key === doc.key}
+                          disabled={
+                            savingHome || main?.data.status !== "published"
+                          }
+                          onChange={() => void setHome(doc)}
+                          aria-label={`${t("list.homeLabel")}: ${docTitle(doc, locale)}`}
+                          title={t("list.homeLabel")}
+                        />
+                      </td>
+                    )}
                     <td className="px-4 py-2.5">
                       <Link
                         href={`/content/${collection}/${doc.key}`}
@@ -236,6 +346,11 @@ export function ContentList({ collection }: { collection: string }) {
                         </span>
                       </Link>
                     </td>
+                    {hasType && (
+                      <td className="px-4 py-2.5">
+                        <TypeBadge type={String(main?.data.type ?? "page")} />
+                      </td>
+                    )}
                     <td className="px-4 py-2.5">
                       <span className="flex gap-1">
                         {site.locales.map((code) => (
