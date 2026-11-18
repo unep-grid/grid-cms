@@ -322,3 +322,95 @@ describe("commit validation", () => {
     );
   });
 });
+
+describe("stories", () => {
+  const env = readEnv({
+    GRIDCMS_MODE: "mock",
+    PUBLIC_URL: "http://localhost:8787",
+  });
+
+  it("allows story documents and data, nothing else under stories/", () => {
+    expect(isWritable("stories/el-nino/story.json")).toBe(true);
+    expect(isWritable("stories/el-nino/views.json")).toBe(true);
+    expect(isWritable("stories/el-nino/data/nino-3.4.json")).toBe(true);
+    for (const path of [
+      "stories/el-nino/index.html",
+      "stories/el-nino/data/x.js",
+      "stories/el-nino/data/../story.json",
+      "stories/El-Nino/story.json",
+      "stories/el-nino/posters/a.webp",
+    ]) {
+      expect(isWritable(path), path).toBe(false);
+    }
+  });
+
+  it("validates story JSON before committing", async () => {
+    const app = createApp({
+      env,
+      repo,
+      store: memoryStore(),
+      sealer: await sealer("s"),
+    });
+    const start = await app.request("/auth/login");
+    const stateCookie = start.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const state = new URL(
+      start.headers.get("location") ?? "",
+      "http://x",
+    ).searchParams.get("state");
+    const callback = await app.request(
+      `/auth/callback?code=amartin&state=${state}`,
+      {
+        headers: { cookie: stateCookie },
+      },
+    );
+    const cookie =
+      callback.headers
+        .getSetCookie()
+        .find((value) => value.startsWith("gridcms_session="))
+        ?.split(";")[0] ?? "";
+    const post = (actions: unknown[]) =>
+      app.request("/api/commit", {
+        method: "POST",
+        headers: {
+          cookie,
+          "content-type": "application/json",
+          "x-gridcms": "1",
+        },
+        body: JSON.stringify({ message: "story", actions }),
+      });
+    const base = await repo.read("stories/2026-11-planet/story.json");
+    const story = JSON.parse(base?.content ?? "{}") as {
+      scenes: { layout: string }[];
+    };
+    const update = (content: string) => [
+      {
+        action: "update",
+        path: "stories/2026-11-planet/story.json",
+        content,
+        lastCommitId: base?.commit?.id,
+      },
+    ];
+
+    const notJson = await post(update("{ nope"));
+    expect(notJson.status).toBe(400);
+    expect(await notJson.text()).toMatch(/invalid JSON/);
+
+    story.scenes[1]!.layout = "sideways";
+    const badLayout = await post(update(JSON.stringify(story)));
+    expect(badLayout.status).toBe(400);
+    expect(await badLayout.text()).toMatch(/layout is invalid/);
+
+    const huge = await post([
+      {
+        action: "create",
+        path: "stories/2026-11-planet/data/huge.json",
+        content: `"${"x".repeat(2 * 1024 * 1024)}"`,
+      },
+    ]);
+    expect(huge.status).toBe(400);
+
+    story.scenes[1]!.layout = "right";
+    const good = await post(update(JSON.stringify(story, null, 2)));
+    expect(good.status).toBe(200);
+  });
+});

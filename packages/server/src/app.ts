@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { parseStoryDocuments } from "@fxi/story";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -12,7 +13,14 @@ import {
   type MediaEntry,
   type Store,
 } from "./media.ts";
-import { MEDIA_MANIFEST, isReadable, isWritable } from "./paths.ts";
+import {
+  MAX_STORY_FILE_BYTES,
+  MEDIA_MANIFEST,
+  isReadable,
+  isStoryJson,
+  isWritable,
+  storyDocument,
+} from "./paths.ts";
 import { ConflictError, type CommitAction, type Repo } from "./repo.ts";
 import {
   SESSION_COOKIE,
@@ -195,8 +203,8 @@ export function createApp(deps: AppDeps) {
 
   app.get("/api/files", async (c) => {
     const dir = c.req.query("dir") ?? "content";
-    if (dir !== "content" && !/^content\/[a-z0-9-]+$/.test(dir)) {
-      return c.json({ error: "dir must be under content/" }, 400);
+    if (!/^(content|stories)(\/[a-z0-9-]+)?$/.test(dir)) {
+      return c.json({ error: "dir must be under content/ or stories/" }, 400);
     }
     return c.json({ head: await repo.head(), files: await repo.files(dir) });
   });
@@ -282,8 +290,58 @@ export function createApp(deps: AppDeps) {
     if (new Set(actions.map((action) => action.path)).size !== actions.length) {
       return c.json({ error: "each path may appear once" }, 400);
     }
+    const invalid = await validateStoryActions(actions);
+    if (invalid) {
+      return c.json({ error: invalid }, 400);
+    }
     return commit(c, message, actions);
   });
+
+  /**
+   * Story files are JSON under a size cap; a story's two documents must
+   * validate together, the one not in this commit read from the repo.
+   * Returns an error message, or undefined when all is well.
+   */
+  const validateStoryActions = async (
+    actions: CommitAction[],
+  ): Promise<string | undefined> => {
+    const written = new Map<string, string>();
+    for (const action of actions) {
+      if (!isStoryJson(action.path) || action.action === "delete") {
+        continue;
+      }
+      if (Buffer.byteLength(action.content) > MAX_STORY_FILE_BYTES) {
+        return `${action.path}: over ${MAX_STORY_FILE_BYTES / 1024 / 1024} MB, put it in the media library`;
+      }
+      try {
+        JSON.parse(action.content);
+      } catch (error) {
+        return `${action.path}: invalid JSON (${(error as Error).message})`;
+      }
+      written.set(action.path, action.content);
+    }
+    const slugs = new Set(
+      [...written.keys()].flatMap((path) => storyDocument(path)?.slug ?? []),
+    );
+    for (const slug of slugs) {
+      const document = async (file: "story" | "views") => {
+        const path = `stories/${slug}/${file}.json`;
+        const content = written.get(path) ?? (await repo.read(path))?.content;
+        return content === undefined ? undefined : JSON.parse(content);
+      };
+      const [story, views] = [await document("story"), await document("views")];
+      if (story === undefined || views === undefined) {
+        // A new story: its other document comes in a later commit.
+        continue;
+      }
+      try {
+        parseStoryDocuments(story, views, { layouts: env.storyLayouts });
+      } catch (error) {
+        return `stories/${slug}: ${(error as Error).message}`;
+      }
+    }
+    return undefined;
+  };
 
   // ---- Media -------------------------------------------------------------
 

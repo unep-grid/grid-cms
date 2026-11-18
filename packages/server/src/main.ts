@@ -19,7 +19,12 @@ const store = env.s3.key ? s3Store(env.s3) : memoryStore();
 const outDir = join(env.dataDir, "site-dist");
 const builder =
   env.mode === "mock"
-    ? siteBuilder({ workdir: repo.workdir, head: repo.head, outDir })
+    ? siteBuilder({
+        workdir: repo.workdir,
+        head: repo.head,
+        outDir,
+        publicDirs: [env.islandsDir],
+      })
     : undefined;
 
 const app = createApp({

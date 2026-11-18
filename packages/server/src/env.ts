@@ -16,6 +16,10 @@ export interface Env {
   secureCookies: boolean;
   /** Built CMS assets to serve (production). */
   cmsDist?: string;
+  /** Scene layouts the site's story adapter renders: validates story.json. */
+  storyLayouts: string[];
+  /** Built island scripts copied into the demo site build. */
+  islandsDir: string;
   gitlab: {
     url: string;
     clientId: string;
@@ -82,6 +86,14 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
     sessionSecret,
     secureCookies: publicUrl.startsWith("https://"),
     cmsDist: source.CMS_DIST ? resolve(source.CMS_DIST) : undefined,
+    // The layouts of @fxi/projversor/story (STORY_LAYOUTS).
+    storyLayouts: get("STORY_LAYOUTS", "intro,left,right,stage")
+      .split(",")
+      .map((layout) => layout.trim())
+      .filter(Boolean),
+    islandsDir: resolve(
+      get("ISLANDS_DIR", resolve(root, "examples/site/dist-islands")),
+    ),
     gitlab: {
       url: get("GITLAB_URL", "https://gitlab.com").replace(/\/+$/, ""),
       clientId: get("GITLAB_CLIENT_ID"),

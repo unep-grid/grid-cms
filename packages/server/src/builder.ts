@@ -23,6 +23,8 @@ export function siteBuilder(options: {
   workdir: () => Promise<string>;
   head: () => Promise<string>;
   outDir: string;
+  /** Extra folders copied into the build, e.g. island scripts. */
+  publicDirs?: string[];
 }) {
   let status: BuildStatus = { state: "idle", issues: [] };
   let running: Promise<void> | undefined;
@@ -53,6 +55,7 @@ export function siteBuilder(options: {
       const result = await buildToDisk(await loadConfig(root), {
         root,
         outDir: options.outDir,
+        publicDirs: options.publicDirs,
       });
       status = {
         state: result.issues.length > 0 ? "failed" : "live",

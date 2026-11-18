@@ -83,6 +83,8 @@ export async function localRepo(dir: string, seed: string): Promise<Repo> {
     await mkdir(root, { recursive: true });
     for (const part of [
       "content",
+      "stories",
+      "stories.ts",
       "public",
       "templates",
       "gridcms.config.ts",
