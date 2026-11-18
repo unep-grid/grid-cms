@@ -9,10 +9,10 @@
   },
   "dependencies": {
     "@fxi/gridstatic": "*",
-    "preact": "^10.27.2",
-    "zod": "^4.1.12",
-    "@fxi/story": "file:../../../story",
     "@fxi/projversor": "file:../../../projversor",
-    "@fxi/zartigl": "^0.16.2"
+    "@fxi/story": "^0.1.1",
+    "@fxi/zartigl": "^0.16.2",
+    "preact": "^10.27.2",
+    "zod": "^4.1.12"
   }
 }

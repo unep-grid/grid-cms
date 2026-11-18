@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/inter-tight": "5.3.0",
     "@fxi/gridstatic": "*",
+    "@fxi/story": "^0.1.1",
     "@tiptap/core": "3.32.2",
     "@tiptap/extension-image": "3.32.2",
     "@tiptap/extension-table": "3.32.2",
@@ -30,8 +31,7 @@
     "sonner": "2.0.8",
     "tailwind-merge": "3.7.0",
     "yaml": "^2.8.1",
-    "zod": "^4.1.12",
-    "@fxi/story": "file:../../../story"
+    "zod": "^4.1.12"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.4",

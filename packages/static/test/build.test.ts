@@ -143,7 +143,7 @@ describe("stories", () => {
     expect(issues).toEqual([
       expect.objectContaining({
         path: "content/pages/en/broken.md",
-        message: expect.stringMatching(/stories\/missing\/story.json/),
+        message: expect.stringMatching(/stories\/missing\/(story|views)\.json/),
       }),
     ]);
     expect(pages.has("en/broken/index.html")).toBe(false);
