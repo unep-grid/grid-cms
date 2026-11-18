@@ -55,8 +55,10 @@ packages and commands.
 ## Stories
 
 - The story format belongs to `@fxi/story` (`../story`), the globe adapter to
-  `@fxi/projversor/story` (`../projversor`). Both are linked with `file:`
-  until published: never publish or push them without the user's go-ahead.
+  `@fxi/projversor/story` (`../projversor`). Both come from npm. To try an
+  unreleased change, link the sibling locally, but never commit a `file:`
+  dependency: CI checks out this repository alone. Publishing and pushing
+  those packages need the user's go-ahead.
 - Site templates render `staticModel()` for the fallback; the island in
   `examples/site/islands/` mounts the live story. Rebuild islands after
   changing projversor: `npm run build:islands -w examples/site`.
