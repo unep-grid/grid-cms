@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@fxi/gridstatic": "*",
-    "@fxi/projversor": "^0.6.9",
+    "@fxi/projversor": "^0.6.11",
     "@fxi/story": "^0.1.1",
     "@fxi/zartigl": "^0.16.3",
     "preact": "^10.27.2",
