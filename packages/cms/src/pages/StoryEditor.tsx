@@ -12,6 +12,7 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  Camera,
   CircleAlert,
   CircleCheck,
   Eye,
@@ -45,6 +46,7 @@ import { site } from "@/lib/content";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { setNavigationGuard } from "@/lib/router";
 import { useRepo } from "@/lib/store";
+import { uploadFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -275,15 +277,22 @@ function SceneForm({
   views,
   layouts,
   onChange,
+  capture,
 }: {
   scene: StoryScene;
   story: StoryDocument;
   views: StoryViewsDocument | undefined;
   layouts: string[];
   onChange: (scene: StoryScene) => void;
+  /**
+   * Take the scene's frame from the live preview, upload it, and make it
+   * the scene's fallback image. Absent when the preview cannot.
+   */
+  capture?: (sceneId: string) => Promise<void>;
 }) {
   const { t, locale } = useI18n();
   const [picking, setPicking] = useState(false);
+  const [capturing, setCapturing] = useState(false);
   // The language being edited: the page's locale tab, else the interface's.
   const { active, reference } = useContext(LocaleScopeContext);
   const editLocale = active ?? locale;
@@ -441,13 +450,41 @@ function SceneForm({
                 </span>
               )}
               <div className="grid gap-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPicking(true)}
-                >
-                  {t("story.poster")}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPicking(true)}
+                  >
+                    {t("story.poster")}
+                  </Button>
+                  {capture && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={capturing}
+                      onClick={async () => {
+                        setCapturing(true);
+                        try {
+                          await capture(scene.id);
+                          toast.success(t("story.captured"));
+                        } catch (error) {
+                          toast.error(t("story.captureFailed"), {
+                            description:
+                              error instanceof Error
+                                ? error.message
+                                : String(error),
+                          });
+                        } finally {
+                          setCapturing(false);
+                        }
+                      }}
+                    >
+                      <Camera />
+                      {capturing ? t("story.capturing") : t("story.capture")}
+                    </Button>
+                  )}
+                </div>
                 <p className="text-xs text-muted-foreground">
                   {t("story.posterHint")}
                 </p>
@@ -524,6 +561,11 @@ function SceneForm({
   );
 }
 
+/** Asks the live preview for a frame of a scene. */
+interface PreviewHandle {
+  capture(sceneId: string): Promise<Blob>;
+}
+
 /**
  * The real story in the site's preview page, on the site's origin: the
  * editor posts the draft, the page mounts it. No cookie of the editor
@@ -536,6 +578,8 @@ function StoryPreview({
   scene,
   locale: fixedLocale,
   onVerdict,
+  onCapture,
+  handle,
 }: {
   slug: string;
   story: StoryDocument;
@@ -549,6 +593,9 @@ function StoryPreview({
    * this browser, e.g. no WebGL).
    */
   onVerdict?: (verdict: { invalid?: string; failed?: string }) => void;
+  /** Whether the mounted story can hand a frame (its renderer offers it). */
+  onCapture?: (available: boolean) => void;
+  handle?: React.RefObject<PreviewHandle | null>;
 }) {
   const { t, locale } = useI18n();
   const { status } = useRepo();
@@ -562,6 +609,16 @@ function StoryPreview({
 
   const verdict = useRef(onVerdict);
   verdict.current = onVerdict;
+  const capability = useRef(onCapture);
+  capability.current = onCapture;
+  // Frames asked for, by request: answered by `story-snapshot-result`.
+  const captures = useRef(
+    new Map<
+      number,
+      { resolve: (blob: Blob) => void; reject: (error: Error) => void }
+    >(),
+  );
+  const captureSeq = useRef(0);
   // The draft the frame should be judging: set as soon as an input changes,
   // so a verdict on an older draft (or locale) is ignored.
   const request = useRef(0);
@@ -578,9 +635,22 @@ function StoryPreview({
         type?: string;
         message?: unknown;
         request?: unknown;
+        snapshot?: unknown;
+        blob?: unknown;
+        error?: unknown;
       };
       if (data?.type === "story-preview-ready") {
         setReady(true);
+        return;
+      }
+      if (data?.type === "story-snapshot-result") {
+        const pending = captures.current.get(Number(data.request));
+        captures.current.delete(Number(data.request));
+        if (data.blob instanceof Blob) {
+          pending?.resolve(data.blob);
+        } else {
+          pending?.reject(new Error(String(data.error ?? "No image")));
+        }
         return;
       }
       if (data?.request !== request.current) {
@@ -592,11 +662,58 @@ function StoryPreview({
         verdict.current?.({ invalid: String(data.message ?? "") });
       } else if (data?.type === "story-preview-failed") {
         verdict.current?.({ failed: String(data.message ?? "") });
+      } else if (data?.type === "story-preview-mounted") {
+        capability.current?.(data.snapshot === true);
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [siteOrigin]);
+
+  useEffect(() => {
+    const pending = captures.current;
+    return () => {
+      capability.current?.(false);
+      for (const { reject } of pending.values()) {
+        reject(new Error("The preview closed"));
+      }
+      pending.clear();
+    };
+  }, []);
+
+  useImperativeHandle(
+    handle,
+    () => ({
+      capture: (sceneId) =>
+        new Promise<Blob>((resolve, reject) => {
+          const target = frame.current?.contentWindow;
+          if (!target || !siteOrigin) {
+            reject(new Error("The preview is not open"));
+            return;
+          }
+          const id = ++captureSeq.current;
+          const timer = window.setTimeout(() => {
+            captures.current.delete(id);
+            reject(new Error("The preview did not answer"));
+          }, 30_000);
+          captures.current.set(id, {
+            resolve: (blob) => {
+              window.clearTimeout(timer);
+              resolve(blob);
+            },
+            reject: (error) => {
+              window.clearTimeout(timer);
+              reject(error);
+            },
+          });
+          target.postMessage(
+            { type: "story-snapshot", scene: sceneId, request: id },
+            siteOrigin,
+          );
+        }),
+    }),
+    [siteOrigin],
+  );
 
   useEffect(() => {
     if (!ready || !views || !siteUrl) {
@@ -899,6 +1016,44 @@ export function StoryEditor({
       setRenderer({});
     }
   }, [preview]);
+  // A scene's fallback image, taken from the live preview and uploaded to
+  // the media library like any image.
+  const previewHandle = useRef<PreviewHandle>(null);
+  const [canCapture, setCanCapture] = useState(false);
+  const captureScene = async (sceneId: string) => {
+    const preview = previewHandle.current;
+    if (!preview) {
+      throw new Error(t("story.captureNoPreview"));
+    }
+    const blob = await preview.capture(sceneId);
+    const type = blob.type || "image/png";
+    const extension = type === "image/webp" ? "webp" : "png";
+    const { entry } = await uploadFile(
+      new File([blob], `${slug}-${sceneId}.${extension}`, { type }),
+    );
+    // On the story as it is now: edits made during the upload stay.
+    let applied = false;
+    setStory((current) => {
+      if (!current) {
+        return current;
+      }
+      const scenes = current.scenes.map((item) => {
+        const view = item.id === sceneId ? firstView(item) : undefined;
+        if (!view) {
+          return item;
+        }
+        applied = true;
+        return {
+          ...item,
+          blocks: item.blocks.map((block) =>
+            block === view ? { ...view, poster: entry.src } : block,
+          ),
+        };
+      });
+      return applied ? { ...current, scenes } : current;
+    });
+    markEdited();
+  };
   const validation = useMemo(() => {
     if (!story) {
       return undefined;
@@ -1350,6 +1505,7 @@ export function StoryEditor({
                       views={views}
                       layouts={storyLayouts}
                       onChange={(next) => setScene(selected, next)}
+                      capture={canCapture ? captureScene : undefined}
                     />
                   </div>
                 )}
@@ -1486,6 +1642,8 @@ export function StoryEditor({
                 scene={scene?.id}
                 locale={scope.active}
                 onVerdict={setRenderer}
+                onCapture={setCanCapture}
+                handle={previewHandle}
               />
             </div>
           )}
