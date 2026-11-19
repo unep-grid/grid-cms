@@ -21,6 +21,8 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  createContext,
+  useContext,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -80,19 +82,37 @@ function firstView(scene: StoryScene): StoryViewBlock | undefined {
   return scene.blocks.find((b): b is StoryViewBlock => b.type === "view");
 }
 
-/** Locales a localized text lacks, among the site's. */
-function missing(text: LocalizedText | undefined): string[] {
-  return text ? site.locales.filter((locale) => !text[locale]?.trim()) : [];
+/**
+ * The languages the story is edited in. Inside a page, they are the page's
+ * translations and the locale tab picks the one being edited (`active`);
+ * on its own, every site language side by side.
+ */
+interface LocaleScope {
+  locales: string[];
+  active?: string;
+  /** The story's default language: shown as a reference when translating. */
+  reference: string;
+}
+
+const LocaleScopeContext = createContext<LocaleScope>({
+  locales: site.locales,
+  reference: site.defaultLocale,
+});
+
+/** Locales a localized text lacks, among the given ones. */
+function missing(text: LocalizedText | undefined, locales: string[]): string[] {
+  return text ? locales.filter((locale) => !text[locale]?.trim()) : [];
 }
 
 /** Warnings an editor should see before publishing. */
 function qualityChecks(
   story: StoryDocument,
+  locales: string[],
   t: (key: MessageKey, values?: Record<string, string>) => string,
 ): string[] {
   const warnings: string[] = [];
   const check = (where: string, text: LocalizedText | undefined) => {
-    for (const locale of missing(text)) {
+    for (const locale of missing(text, locales)) {
       warnings.push(
         t("story.missingLocale", { where, locale: locale.toUpperCase() }),
       );
@@ -114,7 +134,11 @@ function qualityChecks(
   return warnings;
 }
 
-/** EN | FR side by side: the same field in every site language. */
+/**
+ * A localized field. Inside a page: the language of the locale tab only,
+ * with the default language's text under it while translating. On its own:
+ * every language side by side.
+ */
 function LocalizedFields({
   id,
   label,
@@ -128,41 +152,55 @@ function LocalizedFields({
   multiline?: boolean;
   onChange: (value: LocalizedText) => void;
 }) {
+  const { locales, active, reference } = useContext(LocaleScopeContext);
+  const single = active !== undefined;
+  const shown = single ? [active] : locales;
+  const referenceText =
+    single && active !== reference ? value?.[reference]?.trim() : undefined;
   return (
     <fieldset className="grid gap-1.5">
       <legend className="mb-1.5 text-[13px] font-medium">{label}</legend>
-      <div className="grid gap-2 md:grid-cols-2">
-        {site.locales.map((locale) => {
+      <div className={cn("grid gap-2", !single && "md:grid-cols-2")}>
+        {shown.map((locale) => {
           const inputId = `${id}-${locale}`;
           const common = {
             id: inputId,
             lang: locale,
             value: value?.[locale] ?? "",
             "aria-label": `${label} (${locale.toUpperCase()})`,
+            "aria-describedby": referenceText ? `${id}-reference` : undefined,
           };
           const change = (text: string) => {
-            const next = { ...value, [locale]: text };
-            if (!text) {
+            // The story's default language must stay a string, even empty:
+            // a text in another language alone does not parse.
+            const next = {
+              [reference]: value?.[reference] ?? "",
+              ...value,
+              [locale]: text,
+            };
+            if (!text && locale !== reference) {
               delete next[locale];
             }
             onChange(next);
           };
           return (
             <div key={locale} className="relative">
-              <span className="pointer-events-none absolute right-2 top-2 text-[10px] font-semibold uppercase text-muted-foreground">
-                {locale}
-              </span>
+              {!single && (
+                <span className="pointer-events-none absolute right-2 top-2 text-[10px] font-semibold uppercase text-muted-foreground">
+                  {locale}
+                </span>
+              )}
               {multiline ? (
                 <Textarea
                   {...common}
                   rows={6}
-                  className="pr-8"
+                  className={cn(!single && "pr-8")}
                   onChange={(event) => change(event.target.value)}
                 />
               ) : (
                 <Input
                   {...common}
-                  className="pr-8"
+                  className={cn(!single && "pr-8")}
                   onChange={(event) => change(event.target.value)}
                 />
               )}
@@ -170,7 +208,64 @@ function LocalizedFields({
           );
         })}
       </div>
+      {referenceText && (
+        <p
+          id={`${id}-reference`}
+          lang={reference}
+          className="line-clamp-3 border-l-2 pl-2 text-xs text-muted-foreground"
+        >
+          <span className="font-medium">{reference.toUpperCase()}</span>{" "}
+          {referenceText}
+        </p>
+      )}
     </fieldset>
+  );
+}
+
+/** An on/off setting: a switch, its label and what it does. */
+function SwitchRow({
+  id,
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2.5">
+      <div className="min-w-0">
+        <label htmlFor={id} className="text-sm font-medium cursor-pointer">
+          {label}
+        </label>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      </div>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-describedby={`${id}-hint`}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          checked ? "bg-foreground" : "bg-input",
+        )}
+      >
+        <span
+          className={cn(
+            "pointer-events-none block size-4 rounded-full bg-background shadow-sm transition-transform motion-reduce:transition-none",
+            checked ? "translate-x-4" : "translate-x-0.5",
+          )}
+        />
+      </button>
+    </div>
   );
 }
 
@@ -189,6 +284,9 @@ function SceneForm({
 }) {
   const { t, locale } = useI18n();
   const [picking, setPicking] = useState(false);
+  // The language being edited: the page's locale tab, else the interface's.
+  const { active, reference } = useContext(LocaleScopeContext);
+  const editLocale = active ?? locale;
   const [sceneJson, setSceneJson] = useState(() => json(scene));
   useEffect(() => setSceneJson(json(scene)), [scene]);
 
@@ -230,7 +328,7 @@ function SceneForm({
 
   return (
     <div className="grid gap-5">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor="scene-layout">{t("story.layout")}</Label>
           <NativeSelect
@@ -263,29 +361,17 @@ function SceneForm({
             ))}
           </NativeSelect>
         </div>
-        <label
-          className="flex items-start gap-2 pt-6 text-sm"
-          title={t("story.preludeHint")}
-        >
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4"
-            checked={scene.role === "prelude"}
-            onChange={(event) => {
-              const { role: _role, ...rest } = scene;
-              onChange(
-                event.target.checked ? { ...rest, role: "prelude" } : rest,
-              );
-            }}
-          />
-          <span>
-            {t("story.prelude")}
-            <span className="block text-xs text-muted-foreground">
-              {t("story.preludeHint")}
-            </span>
-          </span>
-        </label>
       </div>
+      <SwitchRow
+        id="scene-prelude"
+        label={t("story.prelude")}
+        hint={t("story.preludeHint")}
+        checked={scene.role === "prelude"}
+        onChange={(checked) => {
+          const { role: _role, ...rest } = scene;
+          onChange(checked ? { ...rest, role: "prelude" } : rest);
+        }}
+      />
 
       <LocalizedFields
         id="scene-name"
@@ -295,7 +381,7 @@ function SceneForm({
       />
 
       <section className="grid gap-3 rounded-lg border p-4">
-        <h3 className="text-sm font-semibold">{t("story.text")}</h3>
+        <h3 className="text-sm font-semibold">{t("story.copy")}</h3>
         <LocalizedFields
           id="copy-label"
           label={t("story.label")}
@@ -310,7 +396,7 @@ function SceneForm({
         />
         <LocalizedFields
           id="copy-text"
-          label={t("story.text")}
+          label={t("story.body")}
           value={copy?.text}
           multiline
           onChange={(text) => setCopy({ text })}
@@ -382,12 +468,18 @@ function SceneForm({
             <MediaPicker
               open={picking}
               onOpenChange={setPicking}
-              locale={locale}
+              locale={editLocale}
               imagesOnly
               onPick={(entry, alt) =>
                 setView({
                   poster: entry.src,
-                  alt: alt ? { ...view.alt, [locale]: alt } : view.alt,
+                  alt: alt
+                    ? {
+                        [reference]: view.alt?.[reference] ?? "",
+                        ...view.alt,
+                        [editLocale]: alt,
+                      }
+                    : view.alt,
                 })
               }
             />
@@ -442,20 +534,24 @@ function StoryPreview({
   story,
   views,
   scene,
+  locale: fixedLocale,
 }: {
   slug: string;
   story: StoryDocument;
   views: StoryViewsDocument | undefined;
   scene?: string;
+  /** Inside a page: the locale tab sets the language, no switch here. */
+  locale?: string;
 }) {
   const { t, locale } = useI18n();
   const { status } = useRepo();
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const siteUrl = status?.siteUrl;
-  const [previewLocale, setPreviewLocale] = useState(
+  const [ownLocale, setPreviewLocale] = useState(
     site.locales.includes(locale) ? locale : site.defaultLocale,
   );
+  const previewLocale = fixedLocale ?? ownLocale;
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -503,22 +599,24 @@ function StoryPreview({
             {t("story.previewNote")}
           </p>
         </div>
-        <div className="flex rounded-md border p-0.5">
-          {site.locales.map((code) => (
-            <button
-              key={code}
-              type="button"
-              onClick={() => setPreviewLocale(code)}
-              aria-pressed={previewLocale === code}
-              className={cn(
-                "rounded px-2 py-0.5 text-xs font-medium text-muted-foreground cursor-pointer",
-                previewLocale === code && "bg-secondary text-foreground",
-              )}
-            >
-              {code.toUpperCase()}
-            </button>
-          ))}
-        </div>
+        {!fixedLocale && (
+          <div className="flex rounded-md border p-0.5">
+            {site.locales.map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setPreviewLocale(code)}
+                aria-pressed={previewLocale === code}
+                className={cn(
+                  "rounded px-2 py-0.5 text-xs font-medium text-muted-foreground cursor-pointer",
+                  previewLocale === code && "bg-secondary text-foreground",
+                )}
+              >
+                {code.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <iframe
         ref={frame}
@@ -611,6 +709,9 @@ export function StoryEditor({
   preview: previewProp,
   reload = 0,
   title: pageTitle,
+  locale: activeLocale,
+  locales: pageLocales,
+  titles,
   onState,
   handle,
 }: {
@@ -628,6 +729,15 @@ export function StoryEditor({
   handle?: React.RefObject<StoryHandle | null>;
   /** The page title: the heading of a new story. */
   title?: string;
+  /**
+   * The page's locale tab and translations: fields show that language
+   * only, and checks count those languages. Without them, every site
+   * language side by side.
+   */
+  locale?: string;
+  locales?: string[];
+  /** The page titles being edited, by locale: the story's title on save. */
+  titles?: Record<string, string>;
 }) {
   const { t, locale } = useI18n();
   const { storyLayouts, watchBuild } = useRepo();
@@ -758,9 +868,28 @@ export function StoryEditor({
       return (error as Error).message;
     }
   }, [story, views, storyLayouts, t]);
+  const scopeLocales = (pageLocales ?? site.locales).join(",");
+  const scope = useMemo<LocaleScope>(
+    () => ({
+      locales: scopeLocales.split(",").filter(Boolean),
+      active: activeLocale,
+      reference: story?.defaultLocale ?? site.defaultLocale,
+    }),
+    [scopeLocales, activeLocale, story?.defaultLocale],
+  );
+  // The story as it will be saved: its title follows the page titles.
+  const titlesKey = JSON.stringify(titles ?? {});
+  const merged = useMemo(
+    () =>
+      story && titles
+        ? { ...story, title: { ...story.title, ...titles } }
+        : story,
+    // By value: the page hands a new object on every keystroke.
+    [story, titlesKey],
+  );
   const warnings = useMemo(
-    () => (story ? qualityChecks(story, t) : []),
-    [story, t],
+    () => (merged ? qualityChecks(merged, scope.locales, t) : []),
+    [merged, scope.locales, t],
   );
 
   const markEdited = () => {
@@ -802,7 +931,7 @@ export function StoryEditor({
     const id = `scene-${n}`;
     const scene: StoryScene = {
       id,
-      name: { [site.defaultLocale]: `Scene ${n}` },
+      name: { [story.defaultLocale]: `Scene ${n}` },
       theme: Object.keys(story.themes)[0] ?? "default",
       layout:
         storyLayouts.find((layout) => layout !== "intro") ??
@@ -813,7 +942,7 @@ export function StoryEditor({
           id: `${id}-copy`,
           type: "copy",
           slot: "copy",
-          heading: { [site.defaultLocale]: `Scene ${n}` },
+          heading: { [story.defaultLocale]: `Scene ${n}` },
         },
       ],
     };
@@ -985,328 +1114,332 @@ export function StoryEditor({
   })();
 
   return (
-    <div
-      className={cn(
-        !embedded && "mx-auto w-full px-4 py-6 lg:px-8",
-        !embedded && (preview ? "max-w-[1800px]" : "max-w-6xl"),
-      )}
-    >
-      {!embedded && (
-        <PageHeader
-          crumbs={crumbs}
-          title={title}
-          actions={
-            <>
-              <span
-                className={cn(
-                  "mr-1 text-xs",
-                  dirty ? "text-warning" : "text-muted-foreground",
-                )}
-                aria-live="polite"
-              >
-                {dirty ? t("editor.unsaved") : t("editor.saved")}
-              </span>
-              <Button
-                variant="outline"
-                onClick={() => setPreview(!preview)}
-                aria-pressed={preview}
-              >
-                {preview ? <EyeOff /> : <Eye />}
-                {t("story.preview")}
-              </Button>
-              <Button
-                onClick={save}
-                disabled={saving || !dirty || Boolean(validation)}
-              >
-                <Send />
-                {saving ? t("editor.saving") : t("story.save")}
-              </Button>
-            </>
-          }
-        />
-      )}
-
+    <LocaleScopeContext.Provider value={scope}>
       <div
-        role="status"
         className={cn(
-          "mb-4 flex items-start gap-2 rounded-lg border px-4 py-3 text-sm",
-          validation
-            ? "border-destructive/30 bg-destructive/10 text-destructive"
-            : warnings.length
-              ? "border-warning/30 bg-warning/10"
-              : "border-success/30 bg-success/10",
+          !embedded && "mx-auto w-full px-4 py-6 lg:px-8",
+          !embedded && (preview ? "max-w-[1800px]" : "max-w-6xl"),
         )}
       >
-        {validation ? (
-          <CircleAlert className="mt-0.5 size-4 shrink-0" />
-        ) : (
-          <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />
+        {!embedded && (
+          <PageHeader
+            crumbs={crumbs}
+            title={title}
+            actions={
+              <>
+                <span
+                  className={cn(
+                    "mr-1 text-xs",
+                    dirty ? "text-warning" : "text-muted-foreground",
+                  )}
+                  aria-live="polite"
+                >
+                  {dirty ? t("editor.unsaved") : t("editor.saved")}
+                </span>
+                <Button
+                  variant="outline"
+                  onClick={() => setPreview(!preview)}
+                  aria-pressed={preview}
+                >
+                  {preview ? <EyeOff /> : <Eye />}
+                  {t("story.preview")}
+                </Button>
+                <Button
+                  onClick={save}
+                  disabled={saving || !dirty || Boolean(validation)}
+                >
+                  <Send />
+                  {saving ? t("editor.saving") : t("story.save")}
+                </Button>
+              </>
+            }
+          />
         )}
-        <div className="min-w-0">
-          <p className="font-medium">
-            {t("story.qa")} ·{" "}
-            {validation
-              ? validation
+
+        <div
+          role="status"
+          className={cn(
+            "mb-4 flex items-start gap-2 rounded-lg border px-4 py-3 text-sm",
+            validation
+              ? "border-destructive/30 bg-destructive/10 text-destructive"
               : warnings.length
-                ? `${t("story.valid")}, ${warnings.length}`
-                : t("story.qaOk")}
-          </p>
-          {!validation && warnings.length > 0 && (
-            <details>
-              <summary className="cursor-pointer text-xs text-muted-foreground">
-                {warnings.slice(0, 2).join(" · ")}…
-              </summary>
-              <ul className="mt-1 list-disc pl-5 text-xs">
-                {warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
-            </details>
+                ? "border-warning/30 bg-warning/10"
+                : "border-success/30 bg-success/10",
+          )}
+        >
+          {validation ? (
+            <CircleAlert className="mt-0.5 size-4 shrink-0" />
+          ) : warnings.length > 0 ? (
+            <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+          ) : (
+            <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />
+          )}
+          <div className="min-w-0 flex-1">
+            {validation ? (
+              <>
+                <p className="font-medium">{t("story.qaBlocked")}</p>
+                <p className="mt-0.5 break-words text-xs">{validation}</p>
+              </>
+            ) : warnings.length > 0 ? (
+              <details>
+                <summary className="cursor-pointer font-medium">
+                  {t("story.qaWarnings", { count: String(warnings.length) })}
+                </summary>
+                <ul className="mt-1.5 list-disc pl-5 text-xs text-muted-foreground">
+                  {warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <p className="font-medium">{t("story.qaOk")}</p>
+            )}
+          </div>
+        </div>
+
+        <div
+          className={cn(
+            "grid gap-6",
+            preview && "2xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]",
+          )}
+        >
+          <Tabs defaultValue="scenes">
+            <TabsList>
+              <TabsTrigger value="scenes">
+                {t("story.scenes")} ({story.scenes.length})
+              </TabsTrigger>
+              <TabsTrigger value="views">
+                {t("story.views")} ({views?.views?.length ?? "?"})
+              </TabsTrigger>
+              <TabsTrigger value="data">
+                {t("story.data")} ({dataFiles.length})
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="scenes" className="mt-4">
+              <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+                <div>
+                  <ol className="grid gap-1">
+                    {story.scenes.map((item, index) => {
+                      const n = numbers.get(item.id);
+                      return (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            onClick={() => setSelected(index)}
+                            aria-current={index === selected}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent cursor-pointer",
+                              index === selected && "bg-accent font-medium",
+                            )}
+                          >
+                            <span className="w-7 shrink-0 text-xs text-muted-foreground">
+                              {n === null || n === undefined
+                                ? "◆"
+                                : String(n).padStart(2, "0")}
+                            </span>
+                            <span className="truncate">
+                              {item.name[scope.active ?? locale] ??
+                                item.name[story.defaultLocale] ??
+                                item.id}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2"
+                    onClick={addScene}
+                  >
+                    <Plus />
+                    {t("story.addScene")}
+                  </Button>
+                </div>
+                {scene && (
+                  <div className="rounded-xl border bg-card p-4">
+                    <div className="mb-4 flex items-center gap-2">
+                      <code className="text-xs text-muted-foreground">
+                        #{scene.id}
+                      </code>
+                      <div className="flex-1" />
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={selected === 0}
+                        onClick={() => moveScene(selected, -1)}
+                        aria-label={t("story.moveUp")}
+                      >
+                        <ArrowUp />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={selected >= story.scenes.length - 1}
+                        onClick={() => moveScene(selected, 1)}
+                        aria-label={t("story.moveDown")}
+                      >
+                        <ArrowDown />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={story.scenes.length <= 1}
+                        onClick={() => removeScene(selected)}
+                        aria-label={t("story.removeScene")}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
+                    <SceneForm
+                      key={scene.id}
+                      scene={scene}
+                      story={story}
+                      views={views}
+                      layouts={storyLayouts}
+                      onChange={(next) => setScene(selected, next)}
+                    />
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+
+            <TabsContent value="views" className="mt-4">
+              <Textarea
+                aria-label="views.json"
+                rows={28}
+                spellCheck={false}
+                className="font-mono text-xs"
+                value={viewsText}
+                onChange={(event) => {
+                  setViewsText(event.target.value);
+                  markEdited();
+                }}
+              />
+            </TabsContent>
+
+            <TabsContent value="data" className="mt-4">
+              <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+                <ul className="grid content-start gap-1">
+                  {dataFiles.map((file) => (
+                    <li key={file.path}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDataPath(file.path);
+                          setDataText(file.content);
+                        }}
+                        className={cn(
+                          "w-full truncate rounded-md px-2 py-1.5 text-left font-mono text-xs hover:bg-accent cursor-pointer",
+                          file.path === dataPath && "bg-accent",
+                        )}
+                      >
+                        {file.path.slice(`${base}/data/`.length)}
+                      </button>
+                    </li>
+                  ))}
+                  <li>
+                    <form
+                      className="mt-2 flex gap-1"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        if (/^[a-z0-9][a-z0-9._-]*\.json$/.test(newFile)) {
+                          setDataPath(`${base}/data/${newFile}`);
+                          setDataText("{}\n");
+                          setNewFile("");
+                        }
+                      }}
+                    >
+                      <Input
+                        aria-label={t("story.fileName")}
+                        placeholder={t("story.fileName")}
+                        value={newFile}
+                        onChange={(event) =>
+                          setNewFile(event.target.value.toLowerCase())
+                        }
+                        className="h-8 font-mono text-xs"
+                      />
+                      <Button
+                        type="submit"
+                        variant="outline"
+                        size="icon-sm"
+                        aria-label={t("story.newFile")}
+                      >
+                        <Plus />
+                      </Button>
+                    </form>
+                  </li>
+                </ul>
+                {dataPath && (
+                  <div className="grid gap-2">
+                    <div className="flex items-center gap-2 text-xs">
+                      <code>{dataPath}</code>
+                      <span
+                        className={
+                          dataValid ? "text-success" : "text-destructive"
+                        }
+                      >
+                        {dataValid ? t("story.valid") : t("story.invalidJson")}
+                      </span>
+                      <div className="flex-1" />
+                      <Button
+                        size="sm"
+                        disabled={
+                          !dataValid || saving || dataText === dataFile?.content
+                        }
+                        onClick={() =>
+                          void commit(
+                            `story(${slug}): ${dataFile ? "update" : "add"} ${dataPath.split("/").pop()}`,
+                            [
+                              dataFile?.commit
+                                ? {
+                                    action: "update",
+                                    path: dataPath,
+                                    content: dataText,
+                                    lastCommitId: dataFile.commit.id,
+                                  }
+                                : {
+                                    action: "create",
+                                    path: dataPath,
+                                    content: dataText,
+                                  },
+                            ],
+                            "data",
+                          )
+                        }
+                      >
+                        {t("common.save")}
+                      </Button>
+                    </div>
+                    <Textarea
+                      aria-label={dataPath}
+                      rows={26}
+                      spellCheck={false}
+                      className="font-mono text-xs"
+                      value={dataText}
+                      onChange={(event) => setDataText(event.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+
+          {preview && (
+            <div className="min-w-0 2xl:sticky 2xl:top-20 2xl:h-[calc(100vh-6rem)]">
+              <StoryPreview
+                slug={slug}
+                story={merged ?? story}
+                views={views}
+                scene={scene?.id}
+                locale={scope.active}
+              />
+            </div>
           )}
         </div>
       </div>
-
-      <div
-        className={cn(
-          "grid gap-6",
-          preview && "2xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]",
-        )}
-      >
-        <Tabs defaultValue="scenes">
-          <TabsList>
-            <TabsTrigger value="scenes">
-              {t("story.scenes")} ({story.scenes.length})
-            </TabsTrigger>
-            <TabsTrigger value="views">
-              {t("story.views")} ({views?.views?.length ?? "?"})
-            </TabsTrigger>
-            <TabsTrigger value="data">
-              {t("story.data")} ({dataFiles.length})
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="scenes" className="mt-4">
-            <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-              <div>
-                <ol className="grid gap-1">
-                  {story.scenes.map((item, index) => {
-                    const n = numbers.get(item.id);
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => setSelected(index)}
-                          aria-current={index === selected}
-                          className={cn(
-                            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent cursor-pointer",
-                            index === selected && "bg-accent font-medium",
-                          )}
-                        >
-                          <span className="w-7 shrink-0 text-xs text-muted-foreground">
-                            {n === null || n === undefined
-                              ? "◆"
-                              : String(n).padStart(2, "0")}
-                          </span>
-                          <span className="truncate">
-                            {item.name[locale] ??
-                              item.name[story.defaultLocale] ??
-                              item.id}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="mt-2"
-                  onClick={addScene}
-                >
-                  <Plus />
-                  {t("story.addScene")}
-                </Button>
-              </div>
-              {scene && (
-                <div className="rounded-xl border bg-card p-4">
-                  <div className="mb-4 flex items-center gap-2">
-                    <code className="text-xs text-muted-foreground">
-                      #{scene.id}
-                    </code>
-                    <div className="flex-1" />
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={selected === 0}
-                      onClick={() => moveScene(selected, -1)}
-                      aria-label={t("story.moveUp")}
-                    >
-                      <ArrowUp />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={selected >= story.scenes.length - 1}
-                      onClick={() => moveScene(selected, 1)}
-                      aria-label={t("story.moveDown")}
-                    >
-                      <ArrowDown />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={story.scenes.length <= 1}
-                      onClick={() => removeScene(selected)}
-                      aria-label={t("story.removeScene")}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>
-                  <SceneForm
-                    key={scene.id}
-                    scene={scene}
-                    story={story}
-                    views={views}
-                    layouts={storyLayouts}
-                    onChange={(next) => setScene(selected, next)}
-                  />
-                </div>
-              )}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="views" className="mt-4">
-            <Textarea
-              aria-label="views.json"
-              rows={28}
-              spellCheck={false}
-              className="font-mono text-xs"
-              value={viewsText}
-              onChange={(event) => {
-                setViewsText(event.target.value);
-                markEdited();
-              }}
-            />
-          </TabsContent>
-
-          <TabsContent value="data" className="mt-4">
-            <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-              <ul className="grid content-start gap-1">
-                {dataFiles.map((file) => (
-                  <li key={file.path}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDataPath(file.path);
-                        setDataText(file.content);
-                      }}
-                      className={cn(
-                        "w-full truncate rounded-md px-2 py-1.5 text-left font-mono text-xs hover:bg-accent cursor-pointer",
-                        file.path === dataPath && "bg-accent",
-                      )}
-                    >
-                      {file.path.slice(`${base}/data/`.length)}
-                    </button>
-                  </li>
-                ))}
-                <li>
-                  <form
-                    className="mt-2 flex gap-1"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      if (/^[a-z0-9][a-z0-9._-]*\.json$/.test(newFile)) {
-                        setDataPath(`${base}/data/${newFile}`);
-                        setDataText("{}\n");
-                        setNewFile("");
-                      }
-                    }}
-                  >
-                    <Input
-                      aria-label={t("story.fileName")}
-                      placeholder={t("story.fileName")}
-                      value={newFile}
-                      onChange={(event) =>
-                        setNewFile(event.target.value.toLowerCase())
-                      }
-                      className="h-8 font-mono text-xs"
-                    />
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      size="icon-sm"
-                      aria-label={t("story.newFile")}
-                    >
-                      <Plus />
-                    </Button>
-                  </form>
-                </li>
-              </ul>
-              {dataPath && (
-                <div className="grid gap-2">
-                  <div className="flex items-center gap-2 text-xs">
-                    <code>{dataPath}</code>
-                    <span
-                      className={
-                        dataValid ? "text-success" : "text-destructive"
-                      }
-                    >
-                      {dataValid ? t("story.valid") : t("story.invalidJson")}
-                    </span>
-                    <div className="flex-1" />
-                    <Button
-                      size="sm"
-                      disabled={
-                        !dataValid || saving || dataText === dataFile?.content
-                      }
-                      onClick={() =>
-                        void commit(
-                          `story(${slug}): ${dataFile ? "update" : "add"} ${dataPath.split("/").pop()}`,
-                          [
-                            dataFile?.commit
-                              ? {
-                                  action: "update",
-                                  path: dataPath,
-                                  content: dataText,
-                                  lastCommitId: dataFile.commit.id,
-                                }
-                              : {
-                                  action: "create",
-                                  path: dataPath,
-                                  content: dataText,
-                                },
-                          ],
-                          "data",
-                        )
-                      }
-                    >
-                      {t("common.save")}
-                    </Button>
-                  </div>
-                  <Textarea
-                    aria-label={dataPath}
-                    rows={26}
-                    spellCheck={false}
-                    className="font-mono text-xs"
-                    value={dataText}
-                    onChange={(event) => setDataText(event.target.value)}
-                  />
-                </div>
-              )}
-            </div>
-          </TabsContent>
-        </Tabs>
-
-        {preview && (
-          <div className="min-w-0 2xl:sticky 2xl:top-20 2xl:h-[calc(100vh-6rem)]">
-            <StoryPreview
-              slug={slug}
-              story={story}
-              views={views}
-              scene={scene?.id}
-            />
-          </div>
-        )}
-      </div>
-    </div>
+    </LocaleScopeContext.Provider>
   );
 }

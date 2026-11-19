@@ -280,6 +280,18 @@ export function Editor({
     update({ data: { ...current.data, [name]: value } });
   };
 
+  // The page titles by locale: a story page's story takes them on save.
+  const pageTitles = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.values(drafts).map((draft) => [
+          draft.locale,
+          String(draft.data.title ?? ""),
+        ]),
+      ),
+    [drafts],
+  );
+
   const previewDrafts = useMemo(
     () =>
       Object.fromEntries(
@@ -340,15 +352,9 @@ export function Editor({
     setIssues(problems);
     // The story's files go in the same commit, its title following the
     // page's: one save, one build.
-    const titles = Object.fromEntries(
-      Object.values(drafts).map((draft) => [
-        draft.locale,
-        String(draft.data.title ?? ""),
-      ]),
-    );
     const storyActions =
       isStory && problems.length === 0
-        ? (storyHandle.current?.actions(titles) ?? [])
+        ? (storyHandle.current?.actions(pageTitles) ?? [])
         : [];
     if (
       problems.length > 0 ||
@@ -719,6 +725,9 @@ export function Editor({
             onState={setStoryState}
             handle={storyHandle}
             title={title}
+            locale={activeLocale}
+            locales={locales}
+            titles={pageTitles}
           />
           <div className="grid gap-4 md:grid-cols-2">{sidebar()}</div>
         </div>
