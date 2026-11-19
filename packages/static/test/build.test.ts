@@ -94,7 +94,12 @@ describe("build (example site)", async () => {
       /id="el_nino"><p class="story-kicker"><span class="story-number">01<\/span>/,
     );
     // French text, and every scene id as an anchor.
-    expect(home).toContain("Un El Niño puissant est en cours");
+    expect(home).toContain("El Niño monte en puissance");
+    // An inline link of the text is a link, not Markdown.
+    expect(home).toMatch(
+      /notre <a href="https:\/\/app\.mapx\.org\/[^"]*" rel="noopener noreferrer">carte narrative<\/a> consacrée/,
+    );
+    expect(home).not.toContain("](https://");
     for (const id of ["home", "el_nino", "walker", "ozone"]) {
       expect(home).toContain(`id="${id}"`);
     }

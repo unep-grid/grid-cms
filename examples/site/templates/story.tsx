@@ -78,8 +78,18 @@ export function StoryEmbed({
             ) : (
               <h2>{scene.heading ?? scene.name}</h2>
             )}
-            {scene.paragraphs.map((paragraph) => (
-              <p>{paragraph}</p>
+            {scene.runs.map((runs) => (
+              <p>
+                {runs.map((run) =>
+                  run.href ? (
+                    <a href={run.href} rel="noopener noreferrer">
+                      {run.text}
+                    </a>
+                  ) : (
+                    run.text
+                  ),
+                )}
+              </p>
             ))}
             {scene.figures
               .filter((figure) => figure.src)

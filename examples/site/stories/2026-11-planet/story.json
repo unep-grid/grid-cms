@@ -1,9 +1,7 @@
 {
   "schemaVersion": 1,
   "defaultLocale": "en",
-  "fallbackLocales": [
-    "fr"
-  ],
+  "fallbackLocales": ["fr"],
   "title": {
     "en": "Watching the planet move",
     "fr": "Regarder la planète bouger"
@@ -89,6 +87,7 @@
         "en": "GRID",
         "fr": "GRID"
       },
+      "role": "prelude",
       "theme": "home",
       "layout": "left",
       "blocks": [
@@ -108,8 +107,8 @@
             "fr": "L’analyse de données au service de la planète"
           },
           "text": {
-            "en": "GRID-Geneva is a data and analytics centre established by the United Nations Environment Programme (UNEP) in 1985. With a team of 20 environmental data scientists, we transform trusted data into actionable information and knowledge to support decision-making on environmental and social issues. We use the latest technologies to create open-source platforms for UNEP, WMO and UNDP, and work with a wide range of UN agencies, governments and environmental conventions, as well as many data providers.",
-            "fr": "GRID-Genève est un centre de données et d’analyse créé en 1985 par le Programme des Nations Unies pour l’environnement (PNUE). Avec une équipe de 20 scientifiques des données environnementales, nous transformons des données fiables en informations et en connaissances utiles à la décision sur les enjeux environnementaux et sociaux. Nous mettons les technologies les plus récentes au service de plateformes open source pour le PNUE, l’OMM et le PNUD, et collaborons avec de nombreuses agences de l’ONU, des gouvernements et des conventions environnementales, ainsi qu’avec de nombreux fournisseurs de données."
+            "en": "GRID-Geneva is a data and analytics centre established by the United Nations Environment Programme (UNEP) in 1985. With a team of 20 environmental data scientists, we transform trusted data into actionable information and knowledge to support decision-making on environmental and social issues. We use the latest technologies to create open-source platforms for UNEP, WMO and UNDP, and work with a wide range of UN agencies, governments and environmental conventions as well as many data providers.",
+            "fr": "Le GRID-Genève est un centre de données et d’analyse créé en 1985 par le Programme des Nations Unies pour l’environnement (PNUE). Forts d’une équipe de 20 scientifiques spécialisés dans les données environnementales, nous transformons des données fiables en informations et en connaissances exploitables afin de faciliter la prise de décision sur les enjeux environnementaux et sociaux. Nous utilisons les technologies les plus récentes pour créer des plateformes open source pour le PNUE, l’OMM et le PNUD, et collaborons avec un large éventail d’agences des Nations Unies, de gouvernements et de conventions environnementales, ainsi qu’avec de nombreux fournisseurs de données."
           },
           "references": [
             {
@@ -403,8 +402,7 @@
             ]
           }
         }
-      ],
-      "role": "prelude"
+      ]
     },
     {
       "id": "el_nino",
@@ -432,17 +430,17 @@
           },
           "heading": {
             "en": "Strong El Niño under way",
-            "fr": "Un El Niño puissant est en cours"
+            "fr": "El Niño monte en puissance"
           },
           "text": {
-            "en": "Unusually warm surface water is spreading east across the equatorial Pacific. In late October, the weekly Niño 3.4 anomaly reached +3.4 °C above the 1991–2020 average, beyond the 2015–16 weekly peak of +3.0 °C.\n\nAccording to WMO, there is no evidence that climate change increases the frequency or intensity of El Niño events. But it can amplify associated impacts, because a warmer ocean and atmosphere increase the availability of energy and moisture for extreme weather events such as heatwaves and heavy rainfall.",
-            "fr": "Des eaux de surface anormalement chaudes gagnent l’est du Pacifique équatorial. Fin octobre, l’anomalie hebdomadaire Niño 3.4 atteignait +3,4 °C par rapport à la moyenne 1991–2020, au-delà du pic hebdomadaire de 2015–2016 (+3,0 °C).\n\nSelon l’OMM, rien n’indique que le changement climatique rende les épisodes El Niño plus fréquents ou plus intenses. Il peut en revanche en amplifier les effets : un océan et une atmosphère plus chauds fournissent davantage d’énergie et d’humidité aux phénomènes extrêmes, comme les vagues de chaleur et les fortes pluies."
+            "en": "Unusually warm surface water is spreading east across the equatorial Pacific. In late October, the weekly Niño 3.4 anomaly reached +3.4 °C above the 1991–2020 average, beyond the 2015–16 weekly peak of +3.0 °C.\n\nAccording to WMO, there is no evidence that climate change increases the frequency or intensity of El Niño events. But it can amplify associated impacts because a warmer ocean and atmosphere increase the availability of energy and moisture for extreme weather events such as heatwaves and heavy rainfall.",
+            "fr": "Des eaux de surface anormalement chaudes s’étendent vers l’est à travers le Pacifique équatorial. Fin octobre, l’anomalie hebdomadaire de la zone Niño 3.4 a atteint +3,4 °C au-dessus de la moyenne de 1991-2020, dépassant ainsi le pic hebdomadaire de +3,0 °C enregistré en 2015-2016.\n\nSelon l’OMM, rien ne prouve que le changement climatique augmente la fréquence ou l’intensité des phénomènes El Niño. Il peut toutefois amplifier leurs impacts, car le réchauffement de l’océan et de l’atmosphère accroît la disponibilité en énergie et en humidité nécessaire à la formation de phénomènes météorologiques extrêmes tels que les vagues de chaleur et les fortes précipitations."
           },
           "references": [
             {
               "label": {
-                "en": "WMO (2026), prepare for El Niño",
-                "fr": "OMM (2026), se préparer à El Niño"
+                "en": "WMO: prepare for El Niño (2026)",
+                "fr": "L’OMM appelle à se préparer à El Niño (2026)"
               },
               "url": "https://wmo.int/news/media-centre/wmo-prepare-el-nino"
             },
@@ -475,7 +473,7 @@
           "slot": "copy",
           "widget": "nino-chart",
           "config": {
-            "data": "data/nino.json",
+            "data": "stories/2026-11-planet/data/nino.json",
             "from": "2026-05-01",
             "text": {
               "reference": {
@@ -544,17 +542,22 @@
           "presentation": "background"
         },
         {
+          "id": "nino-grid-copy",
+          "type": "copy",
+          "slot": "copy",
+          "heading": {
+            "en": "The 2026 El Niño is the strongest as compared with the previous three events (1997, 2015, 2023).",
+            "fr": "L’épisode El Niño de 2026 est le plus intense par rapport aux trois précédents (1997, 2015, 2023)."
+          }
+        },
+        {
           "id": "nino-grid-chart",
           "type": "widget",
-          "slot": "stage",
+          "slot": "copy",
           "widget": "nino-events",
           "config": {
-            "data": "data/nino-events.json",
-            "window": [
-              6,
-              10
-            ],
-            "dim": 1,
+            "data": "stories/2026-11-planet/data/nino-events.json",
+            "window": [6, 10],
             "text": {
               "title": {
                 "en": "Niño 3.4 at 5 m in the year each El Niño developed, °C",
@@ -615,11 +618,11 @@
           },
           "heading": {
             "en": "When the trade winds weaken",
-            "fr": "Quand les alizés faiblissent"
+            "fr": "Lorsque les alizés faiblissent"
           },
           "text": {
-            "en": "Trade winds normally push warm surface water toward Indonesia, while cooler water wells up off South America. When they weaken, warm water and tropical rainfall shift east, and the atmosphere reinforces the change: this feedback drives El Niño.\n\nWarm ocean waters are fueling the development of El Niño. El Niño typically increases global temperatures and drives more extreme weather and rainfall patterns (WMO, 2026).",
-            "fr": "Les alizés poussent normalement les eaux chaudes de surface vers l’Indonésie, tandis que des eaux plus froides remontent au large de l’Amérique du Sud. Quand ils faiblissent, l’eau chaude et les pluies tropicales migrent vers l’est, et l’atmosphère amplifie le basculement : c’est le moteur d’El Niño.\n\nDes eaux océaniques chaudes alimentent le développement d’El Niño. El Niño fait généralement grimper les températures mondiales et accentue les extrêmes météorologiques et les dérèglements des pluies (OMM, 2026)."
+            "en": "Trade winds normally push warm surface water toward Indonesia, while cooler water wells up off South America. When they weaken, warm water and tropical rainfall shift east, and the atmosphere reinforces the change: this feedback drives El Niño.\n\nWarm ocean waters are fueling the development of El Niño. El Niño typically increases global temperatures and drives more extreme weather and rainfall patterns (WMO, 2026).\n\nSee predictions on how various regions may be affected according to the warning issued on [26 October 2026 by WMO](https://wmo.int/media/news/wmo-global-seasonal-climate-outlook-informs-humanitarian-action).",
+            "fr": "Les alizés poussent normalement les eaux de surface chaudes vers l’Indonésie, tandis que des eaux plus froides remontent au large de l’Amérique du Sud. Lorsqu’ils s’affaiblissent, les eaux chaudes et les précipitations tropicales se déplacent vers l’est, et l’atmosphère amplifie ce phénomène : cette rétroaction est à l’origine du phénomène El Niño.\n\nLes eaux océaniques chaudes alimentent le développement d’El Niño. El Niño entraîne généralement une hausse des températures mondiales et favorise l’apparition de phénomènes météorologiques et de régimes pluviométriques plus extrêmes (OMM, 2026).\n\nConsultez les prévisions concernant l’impact potentiel sur différentes régions, conformément à l’alerte émise le [26 octobre 2026 par l’OMM](https://wmo.int/media/news/wmo-global-seasonal-climate-outlook-informs-humanitarian-action)."
           },
           "references": [
             {
@@ -635,13 +638,6 @@
                 "fr": "OMM (2026), se préparer à El Niño"
               },
               "url": "https://wmo.int/news/media-centre/wmo-prepare-el-nino"
-            },
-            {
-              "label": {
-                "en": "WMO, regional outlook issued 26 October 2026",
-                "fr": "OMM, prévisions régionales du 26 octobre 2026"
-              },
-              "url": "https://wmo.int/media/news/wmo-global-seasonal-climate-outlook-informs-humanitarian-action"
             }
           ]
         },
@@ -752,61 +748,40 @@
           },
           "heading": {
             "en": "Artificial islands built on sand",
-            "fr": "Des îles artificielles bâties sur le sable"
+            "fr": "Des îles artificielles construites en sable"
           },
           "text": {
-            "en": "With 80% of its land less than one metre above sea level (MHAHE, 1999), the Maldives is among the countries most vulnerable to sea-level rise induced by climate change. Corals built its islands, as reefs grew over old volcanoes. Dredging for artificial islands now releases plumes of dust that harm those corals.\n\nMarine Sand Watch observations (UNEP/GRID-Geneva, 2012–2024) suggest that dredging may affect nearly half of the country’s mapped reefs; worldwide, 15% of detected dredging occurred in Marine Protected Areas (UNEP, 2026). Reefs hit by dredging suffered far greater coral mortality than undisturbed ones (Pancrazi et al., 2020).",
-            "fr": "Avec 80 % de ses terres à moins d’un mètre au-dessus de la mer (MHAHE, 1999), les Maldives comptent parmi les pays les plus vulnérables à la hausse du niveau de la mer due au changement climatique. Ce sont les coraux qui ont bâti ces îles, en croissant sur d’anciens volcans. Aujourd’hui, le dragage destiné aux îles artificielles libère des panaches de poussière qui nuisent à ces mêmes coraux.\n\nSelon les observations de Marine Sand Watch (PNUE/GRID-Genève, 2012–2024), le dragage pourrait toucher près de la moitié des récifs cartographiés du pays ; dans le monde, 15 % des dragages détectés ont eu lieu dans des aires marines protégées (PNUE, 2026). Les récifs touchés par le dragage ont subi une mortalité corallienne bien plus forte que les récifs épargnés (Pancrazi et al., 2020)."
+            "en": "With 80% of its land lying less than one metre above sea level (MHAHE, 1999), the Maldives is among the countries most vulnerable to sea-level rise driven by climate change. Dredging operations carried out to create artificial islands generate plumes of sediment that harm the health of corals.\n\nReefs affected by dredging and land reclamation experienced a significantly higher coral mortality rate than comparable, undisturbed reefs (Pancrazi et al., 2020).\n\nSee our dedicated [story map on this topic](https://app.mapx.org/static.html?language=en&views=MX-XX0PH-I8L0F-7Z8OC&theme=color_light).",
+            "fr": "Avec 80 % de ses terres à moins d’un mètre d’altitude (MHAHE, 1999), les Maldives comptent parmi les pays les plus vulnérables à l’élévation du niveau de la mer induite par le changement climatique. Les opérations de dragage menées pour la création d’îles artificielles génèrent des nuages de poussière qui nuisent à la santé des coraux.\n\nLes récifs affectés par le dragage et la remise en état des terres ont connu un taux de mortalité des coraux nettement plus élevé que les récifs comparables non perturbés (Pancrazi et al., 2020).\n\nConsultez notre [carte narrative](https://app.mapx.org/static.html?language=en&views=MX-XX0PH-I8L0F-7Z8OC&theme=color_light) consacrée à ce sujet."
           },
           "references": [
             {
               "label": {
-                "en": "Story map: dredging in the Maldives (MapX)",
-                "fr": "Story map : le dragage aux Maldives (MapX)"
+                "en": "MHAHE (1999)",
+                "fr": "MHAHE (1999)"
               },
-              "url": "https://app.mapx.org/static.html?language=en&views=MX-XX0PH-I8L0F-7Z8OC&theme=color_light"
+              "url": "https://unfccc.int/resource/docs/natc/maldnc1.pdf"
             },
             {
               "label": {
-                "en": "MMA (2014), Hulhumalé, Box 2",
-                "fr": "MMA (2014), Hulhumalé, encadré 2"
+                "en": "Pancrazi, et al. 2020",
+                "fr": "Pancrazi, et al. 2020"
               },
-              "url": "https://www.mma.gov.mv/documents/Research%20and%20Policy%20Notes/2014/A%20Review%20of%20the%20Maldivian%20Construction%20Industry.pdf"
+              "url": "https://www.sciencedirect.com/science/article/pii/S0025326X20307037"
             },
             {
               "label": {
-                "en": "UNEP/GRID-Geneva, Marine Sand Watch",
-                "fr": "PNUE/GRID-Genève, Marine Sand Watch"
+                "en": "UNEP/GRID-Geneva, 2023",
+                "fr": "PNUE/GRID-Genève, 2023"
               },
               "url": "https://unepgrid.ch/en/marinesandwatch"
             },
             {
               "label": {
-                "en": "UNEP/GRID-Geneva, Marine Sand Watch, 2023 (2012–2019 data)",
-                "fr": "PNUE/GRID-Genève, Marine Sand Watch, 2023 (données 2012–2019)"
+                "en": "UNEP, 2026",
+                "fr": "PNUE, 2026"
               },
-              "url": "https://www.unep.org/en/news-and-stories/press-release/unep-marine-sand-watch-reveals-massive-extraction-worlds-oceans"
-            },
-            {
-              "label": {
-                "en": "UNEP (2026), Sand and Sustainability",
-                "fr": "PNUE (2026), Sand and Sustainability"
-              },
-              "url": "https://unepgrid.ch/en/sand"
-            },
-            {
-              "label": {
-                "en": "Pancrazi et al. (2020), dredging and coral reefs of the Maldives",
-                "fr": "Pancrazi et al. (2020), dragage et récifs coralliens des Maldives"
-              },
-              "url": "https://doi.org/10.1016/j.marpolbul.2020.111585"
-            },
-            {
-              "label": {
-                "en": "IPCC AR6 WGI, Summary for Policymakers, B.5.3",
-                "fr": "GIEC AR6 GT I, résumé à l’intention des décideurs, B.5.3"
-              },
-              "url": "https://www.ipcc.ch/report/ar6/wg1/chapter/summary-for-policymakers/"
+              "url": "https://wedocs.unep.org/items/b037d0d7-b899-4969-9b9a-b5c36dd32abe"
             },
             {
               "label": {
@@ -817,7 +792,7 @@
             },
             {
               "label": {
-                "en": "© OpenStreetMap contributors, fixed context 2026",
+                "en": "© OpenStreetMap contributors · fixed context, 2026",
                 "fr": "© contributeurs OpenStreetMap, contexte fixe 2026"
               },
               "url": "https://www.openstreetmap.org/copyright"
@@ -836,7 +811,7 @@
             },
             "basis": {
               "en": "Landsat imagery courtesy of the U.S. Geological Survey, about 30 m. Data processing UNEP/GRID-Geneva, 2026, using median SWIR1 composites and reflectance methodology, 2001–2025. OSM coastlines and names are fixed context dated 2 November 2026.",
-              "fr": "Images Landsat fournies par l’U.S. Geological Survey, environ 30 m. Traitement des données PNUE/GRID-Genève, 2026, par composites SWIR1 médians et méthode de réflectance, 2001–2025. Côtes et noms OSM : repères fixes datés du 2 novembre 2026."
+              "fr": "Images Landsat fournies par l’U.S. Geological Survey, résolution d’environ 30 m. Traitement des données : PNUE/GRID-Genève, 2026, à partir de composites médians SWIR1 et de la méthodologie de réflectance, 2001-2025. Les lignes côtières et les noms issus d’OSM correspondent au contexte figé daté du 2 novembre 2026."
             },
             "timeStep": "year"
           }
@@ -873,7 +848,7 @@
           },
           "text": {
             "en": "Arctic sea ice shrinks each summer and grows back each winter, but less of it now survives the melt. On 12 September 2026, its extent reached a preliminary minimum of 4.60 million km², tied for tenth-lowest in nearly 48 years of satellite records. The ice has also become thinner and younger (IPCC, 2023), and its retreat has reduced habitat for ice-dependent marine mammals and seabirds.",
-            "fr": "La banquise arctique fond chaque été et se reforme chaque hiver, mais il en subsiste moins qu’autrefois à la fin de l’été. Le 12 septembre 2026, son étendue atteignait un minimum provisoire de 4,60 millions de km², à égalité au dixième rang des plus bas en près de 48 ans de mesures satellitaires. La glace est aussi devenue plus mince et plus jeune (GIEC, 2023), et son recul a réduit l’habitat des mammifères marins et des oiseaux de mer qui en dépendent."
+            "fr": "La banquise arctique recule chaque été et se reforme chaque hiver, mais une partie de celle-ci survit désormais moins bien à la fonte. Le 12 septembre 2026, son étendue a atteint un minimum provisoire de 4,60 millions de km², ce qui la place à la dixième place ex æquo parmi les plus faibles valeurs enregistrées en près de 48 ans d’observations satellitaires. La glace est également devenue plus fine et plus jeune (GIEC, 2023), et son recul a réduit l’habitat des mammifères marins et des oiseaux marins qui en dépendent."
           },
           "references": [
             {
@@ -918,10 +893,10 @@
             },
             "basis": {
               "en": "Copernicus Marine daily modelled thickness, June 2022–October 2026. Mean north of 60°N over cells with at least 15% ice, weighted by ice-covered area (GRID-Geneva); the sampled area changes seasonally. The 2026 minimum extent is an independent NSIDC satellite estimate.",
-              "fr": "Épaisseur quotidienne modélisée par Copernicus Marine, juin 2022–octobre 2026. Moyenne au nord de 60° N, sur les cellules couvertes de glace à 15 % au moins, pondérée par leur surface glacée (GRID-Genève) ; le domaine varie selon la saison. L’étendue minimale de 2026 est une estimation satellitaire indépendante du NSIDC."
+              "fr": "Épaisseur modélisée quotidiennement par Copernicus Marine, juin 2022 – octobre 2026. Moyenne au nord de 60° N sur les cellules avec au moins 15 % de surface glacée, pondérée par la superficie couverte de glace (GRID-Genève) ; la zone échantillonnée varie selon les saisons. L’étendue minimale de 2026 est une estimation satellite indépendante du NSIDC."
             },
             "series": {
-              "data": "data/arctic-ice.json",
+              "data": "stories/2026-11-planet/data/arctic-ice.json",
               "label": {
                 "en": "Arctic mean",
                 "fr": "Moyenne arctique"
@@ -957,17 +932,17 @@
           },
           "heading": {
             "en": "Climate change: enabling giant forest fires",
-            "fr": "Changement climatique : le terreau des feux de forêt géants"
+            "fr": "Le changement climatique : un moteur pour les feux de forêt de grande ampleur"
           },
           "text": {
             "en": "Hot, dry and windy weather helps wildfires spread. The IPCC finds that human influence has increased such fire weather in some regions of every inhabited continent. In Canada, by mid-October 2026, more than 5,400 fires had burned about 4.5 million hectares and forced over 33,750 people from their homes. In the Northwest Territories, an attribution study found that July’s 30-day fire weather was about twice as likely in today’s climate as in one 1.4 °C cooler.",
-            "fr": "Chaleur, sécheresse et vent favorisent la propagation des incendies. Pour le GIEC, l’influence humaine a accru ces conditions propices aux feux dans certaines régions de tous les continents habités. Au Canada, à la mi-octobre 2026, plus de 5 400 incendies avaient brûlé environ 4,5 millions d’hectares et chassé plus de 33 750 personnes de chez elles. Dans les Territoires du Nord-Ouest, selon une étude d’attribution, les conditions propices aux feux sur 30 jours en juillet sont devenues environ deux fois plus probables que dans un climat plus frais de 1,4 °C."
+            "fr": "Un temps chaud, sec et venteux favorise la propagation des feux de forêt. Le GIEC constate que l’influence humaine a accru la fréquence de ces conditions météorologiques propices aux feux dans certaines régions de tous les continents habités. Au Canada, à la mi-octobre 2026, plus de 5 400 feux avaient brûlé environ 4,5 millions d’hectares et contraint plus de 33 750 personnes à quitter leur domicile. Dans les Territoires du Nord-Ouest, une étude d’attribution a révélé que les conditions météorologiques propices aux feux pendant 30 jours du mois de juillet sont devenues actuellement environ deux fois plus probables que dans un climat plus frais de 1,4 °C."
           },
           "references": [
             {
               "label": {
                 "en": "Public Safety Canada, 2026 season update, 15 October",
-                "fr": "Sécurité publique Canada, bilan 2026 du 15 octobre"
+                "fr": "Sécurité publique Canada, 2026, mise à jour du 15 octobre"
               },
               "url": "https://www.canada.ca/en/public-safety-canada/news/2026/10/government-of-canada-provides-an-update-the-2026-wildfire-season--october-update.html"
             },
@@ -1012,7 +987,7 @@
             ],
             "basis": {
               "en": "CAMS GFAS fire radiative power from satellite detections; surface PM2.5 from CAMS global atmospheric-composition forecasts, from all sources. Animation: June–August 2026; Canada-wide season totals in the text: 15 October 2026.",
-              "fr": "Puissance radiative des feux issue des détections satellitaires CAMS GFAS ; PM2,5 de surface issues des prévisions globales de composition atmosphérique CAMS, toutes origines confondues. Animation : juin–août 2026 ; bilan canadien du texte : 15 octobre 2026."
+              "fr": "Puissance radiative des feux GFAS du CAMS issue de détections satellitaires ; PM2,5 de surface issues des prévisions mondiales de composition atmosphérique du CAMS, toutes sources confondues. Animation : juin-août 2026 ; totaux saisonniers pour l’ensemble du Canada indiqués dans le texte : 15 octobre 2026."
             }
           }
         }
@@ -1044,11 +1019,11 @@
           },
           "heading": {
             "en": "The rise of powerful tropical cyclones",
-            "fr": "La montée des cyclones tropicaux puissants"
+            "fr": "La multiplication des cyclones tropicaux puissants"
           },
           "text": {
             "en": "Tropical cyclones draw their energy from warm ocean water, and some strengthen with startling speed. In September 2026, Tropical cyclone Polo’s winds rose by about 155 km/h in 24 hours, to 285 km/h (it reached Category 5, the highest category for tropical cyclones), and its central pressure fell to 892 hPa, the second-lowest on record in the eastern Pacific, after Patricia in 2015. The IPCC finds that the share of major tropical cyclones has likely risen over four decades, and projects a higher share of Category 4–5 storms with further warming.",
-            "fr": "Les cyclones tropicaux puisent leur énergie dans les eaux chaudes de l’océan, et certains se renforcent à une vitesse saisissante. En septembre 2026, les vents du cyclone tropical Polo ont gagné environ 155 km/h en 24 heures, jusqu’à 285 km/h (il a atteint la catégorie 5, la plus élevée pour les cyclones tropicaux), et sa pression centrale est tombée à 892 hPa, la deuxième plus basse jamais relevée dans le Pacifique est, après Patricia en 2015. Selon le GIEC, la part des cyclones tropicaux majeurs a probablement augmenté en quatre décennies, et celle des catégories 4–5 progressera avec le réchauffement."
+            "fr": "Les cyclones tropicaux puisent leur énergie dans les eaux chaudes de l’océan, et certains se renforcent à une vitesse fulgurante. En septembre 2026, les vents du cyclone tropical Polo ont gagné environ 155 km/h en 24 heures, pour atteindre 285 km/h (atteignant la catégorie 5, la plus élevée pour les cyclones tropicaux), et sa pression centrale est tombée à 892 hPa, la deuxième plus basse jamais enregistrée dans le Pacifique oriental, après celle de Patricia en 2015. Le GIEC constate que la proportion de cyclones tropicaux majeurs a probablement augmenté au cours des quatre dernières décennies, et prévoit une augmentation de la proportion de tempêtes de catégorie 4 et 5 à mesure que le réchauffement se poursuit."
           },
           "references": [
             {
@@ -1122,7 +1097,7 @@
           },
           "text": {
             "en": "Across the tropics, 4.3 million hectares of primary forest disappeared in 2025: 36% less than in 2024, a record year driven by fire. Slower loss is still loss, not recovery. The Democratic Republic of the Congo stands out: there, primary forest loss not caused by fire reached a record. Small-scale shifting cultivation accounted for 86% of the country’s primary forest loss between 2002 and 2025, and demand for firewood and charcoal, its main energy source, adds pressure.",
-            "fr": "Dans les tropiques, 4,3 millions d’hectares de forêt primaire ont disparu en 2025, 36 % de moins qu’en 2024, année record marquée par les incendies. Un recul plus lent reste un recul. La République démocratique du Congo fait figure d’exception : la perte de forêt primaire hors incendies y a atteint un record. L’agriculture itinérante à petite échelle explique 86 % des pertes de forêt primaire du pays entre 2002 et 2025, et la demande de bois de feu et de charbon de bois, principale source d’énergie, accentue la pression."
+            "fr": "Dans l’ensemble des régions tropicales, 4,3 millions d’hectares de forêt primaire ont disparu en 2025, soit 36 % de moins qu’en 2024, une année record marquée par les feux. Un ralentissement de la déforestation reste une perte, et non un rétablissement. La République démocratique du Congo fait figure d’exception : dans ce pays, la disparition de la forêt primaire non due aux feux a atteint un niveau record. L’agriculture itinérante à petite échelle a représenté 86 % de la perte de forêt primaire du pays entre 2002 et 2025, et la demande en bois de feu et en charbon de bois, sa principale source d’énergie, accentue la pression."
           },
           "references": [
             {
@@ -1199,11 +1174,11 @@
           },
           "heading": {
             "en": "The long repair of the ozone layer",
-            "fr": "La lente réparation de l’ozone"
+            "fr": "La longue restauration de la couche d’ozone"
           },
           "text": {
-            "en": "On 18 September 2026, the Antarctic ozone hole, a thinning of the layer that screens out harmful ultraviolet rays, reached 27.1 million km² (7.4 million km² larger than in 2025 at the same date). Averaged from 7 September to 13 October, it ranked seventh-largest in 48 years, enlarged by an unusually strong polar vortex. Over the long term, the layer is recovering: under the Montreal Protocol, ozone-depleting chlorine in the Antarctic stratosphere has declined since its peak. If current policies stay in place, Antarctic ozone should return to 1980 levels around 2066.",
-            "fr": "Le 18 septembre 2026, le trou d’ozone antarctique, un amincissement de la couche qui filtre les rayons ultraviolets nocifs, atteignait 27,1 millions de km² (7,4 millions de km² de plus qu’en 2025 à la même date). En moyenne du 7 septembre au 13 octobre, il se classe septième en 48 ans, agrandi par un vortex polaire particulièrement puissant. Sur le long terme, la couche se reconstitue : grâce au Protocole de Montréal, le chlore destructeur d’ozone recule dans la stratosphère antarctique depuis son pic. Si les politiques actuelles sont maintenues, l’ozone antarctique devrait retrouver ses niveaux de 1980 vers 2066."
+            "en": "On 18 September 2026, the Antarctic ozone hole, a thinning of the layer that screens out harmful ultraviolet rays, reached 27.1 million km² (7.4 million km² larger than 2025 at the same date). Averaged from 7 September to 13 October, it ranked seventh-largest in 48 years, enlarged by an unusually strong polar vortex. Over the long term, the layer is recovering: under the Montreal Protocol, ozone-depleting chlorine in the Antarctic stratosphere has declined since its peak. If current policies stay in place, Antarctic ozone should return to 1980 levels around 2066.",
+            "fr": "Le 18 septembre 2026, le trou dans la couche d’ozone de l’Antarctique, un amincissement de la couche filtrant les rayons ultraviolets nocifs, a atteint 27,1 millions de km² (soit 7,4 millions de km² de plus qu’à la même date en 2025). En moyenne entre le 7 septembre et le 13 octobre, ce trou se classe au septième rang des plus importants enregistrés en 48 ans, agrandi par un vortex polaire exceptionnellement puissant. Sur le long terme, la couche d’ozone se reconstitue : grâce au Protocole de Montréal, la concentration de chlore appauvrissant la couche d’ozone dans la stratosphère antarctique a diminué depuis son pic. Si les politiques actuelles sont maintenues, la couche d’ozone antarctique devrait revenir aux niveaux de 1980 vers 2066."
           },
           "references": [
             {
@@ -1244,7 +1219,7 @@
               "fr": "Prévisions globales de composition atmosphérique CAMS, toutes les trois heures. Ozone total intégré sur la colonne en unités Dobson (UD) ; le « trou » est défini conventionnellement sous 220 UD, sans ouverture physique. Courbe : superficie quotidienne sous 220 UD au sud de 40° S, calculée par GRID-Genève à partir du même champ CAMS. Superficie et rang du trou cités dans le texte : mesures satellitaires NOAA/NASA."
             },
             "series": {
-              "data": "data/ozone-hole.json",
+              "data": "stories/2026-11-planet/data/ozone-hole.json",
               "label": {
                 "en": "Ozone hole area",
                 "fr": "Superficie du trou d’ozone"
