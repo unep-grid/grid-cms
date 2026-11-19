@@ -26,3 +26,6 @@ export function isAllowedEmbed(value: unknown): boolean {
 }
 
 export const embedUrlField = z.string().optional();
+
+/** A redirect target: a path on this site, or an https address. */
+export { isRedirectTarget } from "@fxi/gridstatic";

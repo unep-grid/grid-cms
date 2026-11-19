@@ -12,12 +12,12 @@ export interface Field {
     | "boolean"
     | "number"
     | "image"
-    | "story";
+    | "page-type";
   required: boolean;
   options?: string[];
   maxLength?: number;
   description?: string;
-  /** Shown only when other fields hold these values, e.g. `{ type: "story" }`. */
+  /** Shown only when other fields hold these values, e.g. `{ type: "embed" }`. */
   when?: Record<string, string>;
 }
 
@@ -88,8 +88,13 @@ export function fieldsOf(schema: z.ZodType): Field[] {
         ? (meta.when as Record<string, string>)
         : undefined;
     const base = { name, required, description, when };
-    if (meta.widget === "story") {
-      fields.push({ ...base, kind: "story" });
+    if (meta.widget === "page-type") {
+      // Picked when the page is created, fixed after: never a form field.
+      fields.push({
+        ...base,
+        kind: "page-type",
+        options: Object.values(innerDef.entries ?? {}),
+      });
     } else if (meta.widget === "image") {
       fields.push({ ...base, kind: "image" });
     } else if (innerDef.type === "string") {

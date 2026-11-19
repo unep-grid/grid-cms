@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import site from "../../../examples/site/gridcms.config.ts";
+import { storyFolder } from "../../../examples/site/stories.ts";
 import {
   build,
   fillRoute,
@@ -135,7 +136,7 @@ describe("stories", () => {
     const source = memorySource(
       {
         "content/pages/en/broken.md":
-          "---\ntitle: Broken\nstatus: published\ntype: story\nstory: missing\n---\n",
+          "---\ntitle: Broken\nstatus: published\ntype: story\n---\n",
       },
       fsSource(root),
     );
@@ -143,10 +144,20 @@ describe("stories", () => {
     expect(issues).toEqual([
       expect.objectContaining({
         path: "content/pages/en/broken.md",
-        message: expect.stringMatching(/stories\/missing\/(story|views)\.json/),
+        message: expect.stringMatching(/stories\/broken\/(story|views)\.json/),
       }),
     ]);
     expect(pages.has("en/broken/index.html")).toBe(false);
+  });
+
+  it("keeps a story under the page key: translationKey, else slug", () => {
+    expect(storyFolder({ slug: "planete", data: {} })).toBe("planete");
+    expect(
+      storyFolder({
+        slug: "planete",
+        data: { translationKey: "2026-11-planet" },
+      }),
+    ).toBe("2026-11-planet");
   });
 });
 
@@ -178,12 +189,75 @@ describe("page types", () => {
     ["http", "type: embed\nembed: http://app.mapx.org/"],
     ["no address", "type: embed"],
     ["a story page without its story", "type: story"],
+    ["a redirect without a target", "type: redirect"],
+    [
+      "a protocol-relative redirect",
+      "type: redirect\nredirect: //evil.example/",
+    ],
+    ["an http redirect", "type: redirect\nredirect: http://example.org/"],
+    [
+      "a scheme-relative redirect",
+      "type: redirect\nredirect: https:example.org",
+    ],
+    ["a backslash redirect", "type: redirect\nredirect: '/\\evil.example'"],
+    ["a script redirect", "type: redirect\nredirect: 'javascript:alert(1)'"],
   ])("refuses %s", async (_name, frontmatter) => {
     const { issues, pages } = await build(site, page(frontmatter));
     expect(issues.map((issue) => issue.path)).toEqual([
       "content/pages/en/x.md",
     ]);
     expect(pages.has("en/x/index.html")).toBe(false);
+  });
+
+  it("shows the body of a plain page only", async () => {
+    const withBody = (frontmatter: string) =>
+      memorySource(
+        {
+          "content/pages/en/x.md": `---\ntitle: X\nstatus: published\n${frontmatter}\n---\nBody text.`,
+        },
+        fsSource(root),
+      );
+    const plain = await build(site, withBody("type: page"));
+    expect(plain.pages.get("en/x/index.html")).toContain("Body text.");
+    const embed = await build(
+      site,
+      withBody("type: embed\nembed: https://app.mapx.org/"),
+    );
+    expect(embed.pages.get("en/x/index.html")).not.toContain("Body text.");
+  });
+
+  it.each([
+    ["a site path", "/en/about/"],
+    ["an https address", "https://unepgrid.ch/?a=1&b=2"],
+  ])("redirects to %s, outside the sitemap", async (_name, target) => {
+    const { issues, pages } = await build(
+      site,
+      page(`type: redirect\nredirect: "${target}"`),
+    );
+    expect(issues).toEqual([]);
+    const html = pages.get("en/x/index.html") ?? "";
+    const escaped = target.replace(/&/g, "&#38;");
+    expect(html).toContain(`http-equiv="refresh" content="0; url=${escaped}"`);
+    expect(html).not.toContain("<header");
+    expect(pages.get("sitemap.xml")).not.toContain("/en/x/");
+  });
+
+  it("refuses a redirect as the home page", async () => {
+    const source = memorySource(
+      {
+        "content/site.json": '{ "home": "x" }',
+        "content/pages/en/x.md":
+          "---\ntitle: X\nstatus: published\ntype: redirect\nredirect: /en/about/\n---\n",
+      },
+      fsSource(root),
+    );
+    const { issues } = await build(site, source);
+    expect(issues).toEqual([
+      expect.objectContaining({
+        path: "content/site.json",
+        message: expect.stringMatching(/redirect/),
+      }),
+    ]);
   });
 
   it("reports a home page that does not exist", async () => {

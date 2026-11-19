@@ -1,23 +1,15 @@
-import {
-  AppWindow,
-  FileText,
-  Globe,
-  LayoutGrid,
-  List,
-  Plus,
-  Search,
-} from "lucide-react";
+import { FileText, LayoutGrid, List, Plus, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { LocaleChip, Page, PageHeader, StatusBadge } from "@/components/common";
 import { NewEntryDialog } from "@/components/NewEntryDialog";
-import { Badge } from "@/components/ui/badge";
+import { TypeBadge, pageTypeField, pageTypeOf } from "@/components/PageType";
 import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { ApiError, api, type RepoFile } from "@/lib/api";
 import { docTitle, site, type Doc } from "@/lib/content";
-import { formatDate, useI18n, type MessageKey } from "@/lib/i18n";
-import { fieldsOf } from "@/lib/schema";
+import { formatDate, useI18n } from "@/lib/i18n";
+
 import { Link, navigate } from "@/lib/router";
 import { useRepo } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -56,24 +48,6 @@ function Thumb({ doc, className }: { doc: Doc; className?: string }) {
     >
       <FileText className="size-4" />
     </span>
-  );
-}
-
-const TYPE_ICONS: Record<string, typeof FileText> = {
-  page: FileText,
-  story: Globe,
-  embed: AppWindow,
-};
-
-function TypeBadge({ type }: { type: string }) {
-  const { t } = useI18n();
-  const Icon = TYPE_ICONS[type] ?? FileText;
-  const known = ["page", "story", "embed"].includes(type);
-  return (
-    <Badge variant={type === "page" ? "muted" : "outline"}>
-      <Icon className="size-3" />
-      {known ? t(`type.${type}` as MessageKey) : type}
-    </Badge>
   );
 }
 
@@ -144,9 +118,8 @@ export function ContentList({ collection }: { collection: string }) {
   const [creating, setCreating] = useState(false);
   const config = site.collections[collection];
   const label = config?.label[locale] ?? collection;
-  const hasType = config
-    ? fieldsOf(config.schema).some((f) => f.name === "type")
-    : false;
+  const typeField = pageTypeField(collection);
+  const hasType = Boolean(typeField);
   const homeEnabled = site.homePage?.collection === collection;
   const { home, setHome, saving: savingHome } = useHomePage(homeEnabled);
 
@@ -320,18 +293,24 @@ export function ContentList({ collection }: { collection: string }) {
                         className="px-4 py-2.5 text-center"
                         onClick={(event) => event.stopPropagation()}
                       >
-                        <input
-                          type="radio"
-                          name="home-page"
-                          className="size-4 cursor-pointer accent-[var(--highlight)]"
-                          checked={home.key === doc.key}
-                          disabled={
-                            savingHome || main?.data.status !== "published"
-                          }
-                          onChange={() => void setHome(doc)}
-                          aria-label={`${t("list.homeLabel")}: ${docTitle(doc, locale)}`}
-                          title={t("list.homeLabel")}
-                        />
+                        {/* A redirect has nothing to show at the root. */}
+                        {!Object.values(doc.files).some(
+                          (file) =>
+                            pageTypeOf(typeField, file.data) === "redirect",
+                        ) && (
+                          <input
+                            type="radio"
+                            name="home-page"
+                            className="size-4 cursor-pointer accent-[var(--highlight)]"
+                            checked={home.key === doc.key}
+                            disabled={
+                              savingHome || main?.data.status !== "published"
+                            }
+                            onChange={() => void setHome(doc)}
+                            aria-label={`${t("list.homeLabel")}: ${docTitle(doc, locale)}`}
+                            title={t("list.homeLabel")}
+                          />
+                        )}
                       </td>
                     )}
                     <td className="px-4 py-2.5">

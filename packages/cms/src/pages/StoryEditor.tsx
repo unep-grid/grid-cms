@@ -20,7 +20,13 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import { Page, PageHeader } from "@/components/common";
 import { MediaPicker } from "@/components/MediaPicker";
@@ -218,7 +224,7 @@ function SceneForm({
       id: `${scene.id}-view`,
       type: "view",
       slot: "stage",
-      view: views?.views[0]?.id ?? "",
+      view: views?.views?.[0]?.id ?? "",
       presentation: "background",
     }));
 
@@ -328,7 +334,7 @@ function SceneForm({
           }}
         >
           <option value="">{t("story.noView")}</option>
-          {views?.views.map((candidate) => (
+          {views?.views?.map((candidate) => (
             <option key={candidate.id} value={candidate.id}>
               {candidate.id} · {candidate.type}
             </option>
@@ -526,13 +532,102 @@ function StoryPreview({
   );
 }
 
+/** A new story: one prelude scene on the globe, in the default locale. */
+function skeleton(
+  title: string,
+  layouts: readonly string[],
+): { story: StoryDocument; views: StoryViewsDocument } {
+  const theme = {
+    background: "#030409",
+    foreground: "#f2f1ee",
+    muted: "#8b8f9c",
+    accent: "#7fd4ff",
+    accentSoft: "rgba(127, 212, 255, 0.18)",
+    surface: "rgba(3, 4, 9, 0.72)",
+  };
+  return {
+    story: {
+      schemaVersion: 1,
+      defaultLocale: site.defaultLocale,
+      title: { [site.defaultLocale]: title },
+      themes: { default: theme },
+      scenes: [
+        {
+          id: "intro",
+          role: "prelude",
+          name: { [site.defaultLocale]: "Intro" },
+          theme: "default",
+          layout: layouts.includes("left") ? "left" : (layouts[0] ?? "left"),
+          blocks: [
+            {
+              id: "intro-view",
+              type: "view",
+              slot: "stage",
+              view: "globe",
+              presentation: "background",
+            },
+            {
+              id: "intro-copy",
+              type: "copy",
+              slot: "copy",
+              heading: { [site.defaultLocale]: title },
+            },
+          ],
+        },
+      ],
+    },
+    views: {
+      schemaVersion: 1,
+      views: [{ id: "globe", type: "projversor", config: { preset: "globe" } }],
+    },
+  };
+}
+
+/** A create or an update: what saving a story writes. */
+export type WriteAction = Extract<CommitAction, { content: string }>;
+
+/** What a page's editor needs from the story it holds. */
+export interface StoryState {
+  /** Story or views edited since the last load. */
+  dirty: boolean;
+  /** Why the story cannot be saved, if it cannot. */
+  error?: string;
+  /** Loaded, and holding a story: only then can the page be saved. */
+  ready?: boolean;
+}
+
+/** Lets a page's editor save the story in its own commit. */
+export interface StoryHandle {
+  /**
+   * Create or update actions for story.json and views.json, the page
+   * titles written into the story's title. Empty when nothing changed.
+   */
+  actions: (titles: Record<string, string>) => WriteAction[];
+}
+
 export function StoryEditor({
   slug,
   embedded = false,
+  preview: previewProp,
+  reload = 0,
+  title: pageTitle,
+  onState,
+  handle,
 }: {
   slug: string;
-  /** Inside a page's editor (Story tab): no breadcrumbs, smaller title. */
+  /**
+   * Inside a page's editor: no header, no save button. The page saves the
+   * story (`handle`), shows the preview toggle (`preview`), and guards
+   * unsaved work (`onState`). A missing story starts from a skeleton.
+   */
   embedded?: boolean;
+  preview?: boolean;
+  /** Bumped by the page after a save or a conflict: reload the files. */
+  reload?: number;
+  onState?: (state: StoryState) => void;
+  handle?: React.RefObject<StoryHandle | null>;
+  /** The page title: the heading of a new story. */
+  title?: string;
 }) {
   const { t, locale } = useI18n();
   const { storyLayouts, watchBuild } = useRepo();
@@ -545,39 +640,91 @@ export function StoryEditor({
   const [selected, setSelected] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [preview, setPreview] = useState(() => window.innerWidth >= 1400);
+  const [ownPreview, setPreview] = useState(() => window.innerWidth >= 1400);
+  const preview = embedded ? Boolean(previewProp) : ownPreview;
   const [dataPath, setDataPath] = useState<string>();
   const [dataText, setDataText] = useState("");
   const [newFile, setNewFile] = useState("");
 
+  const [loadError, setLoadError] = useState<string>();
+  // Edits since load (`rev`), the edit the files hold (`cleanRev`), and the
+  // edit the last save sent (`submittedRev`): a reload after a save keeps
+  // what was typed while it ran.
+  const rev = useRef(0);
+  const cleanRev = useRef(0);
+  const submittedRev = useRef(0);
+  const lastReload = useRef(reload);
+
   const base = `stories/${slug}`;
-  const load = async () => {
-    setLoading(true);
-    const [storyResult, viewsResult, listed] = await Promise.all([
-      api.file(`${base}/story.json`).catch(() => undefined),
-      api.file(`${base}/views.json`).catch(() => undefined),
-      api.files(base).catch(() => ({ files: [] as RepoFile[] })),
-    ]);
+  /**
+   * `initial` replaces the documents; `saved` (our story was committed) and
+   * `data` (a data file was) refresh the files and keep newer edits.
+   */
+  const load = async (mode: "initial" | "saved" | "data") => {
+    setLoading(mode === "initial");
+    // Only a 404 means "no story yet": any other failure must not pass for
+    // an empty story that a save would then create.
+    const missing = (error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) {
+        return undefined;
+      }
+      throw error;
+    };
+    let results: [RepoFile | undefined, RepoFile | undefined, RepoFile[]];
+    try {
+      results = await Promise.all([
+        api.file(`${base}/story.json`).catch(missing),
+        api.file(`${base}/views.json`).catch(missing),
+        api.files(base).then(
+          ({ files }) => files,
+          (error: unknown) => missing(error) ?? [],
+        ),
+      ]);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : String(error));
+      setLoading(false);
+      return;
+    }
+    const [storyResult, viewsResult, listed] = results;
+    setLoadError(undefined);
     setStoryFile(storyResult);
     setViewsFile(viewsResult);
     setDataFiles(
-      listed.files.filter((file) => file.path.startsWith(`${base}/data/`)),
+      listed.filter((file) => file.path.startsWith(`${base}/data/`)),
     );
+    if (mode === "saved") {
+      cleanRev.current = submittedRev.current;
+    }
+    if (mode !== "initial" && rev.current !== cleanRev.current) {
+      // Typed since: keep it, now based on the files just read.
+      setLoading(false);
+      return;
+    }
+    // A new story page: its story exists only in memory until the page is
+    // saved, and saving it creates both files.
+    const fresh =
+      embedded && !storyResult
+        ? skeleton(pageTitle || slug, storyLayouts)
+        : undefined;
     setStory(
       storyResult
         ? (JSON.parse(storyResult.content) as StoryDocument)
-        : undefined,
+        : fresh?.story,
     );
-    setViewsText(viewsResult?.content ?? "");
-    setDirty(false);
+    setViewsText(viewsResult?.content ?? (fresh ? json(fresh.views) : ""));
+    rev.current = cleanRev.current + (fresh ? 1 : 0);
+    setDirty(Boolean(fresh));
     setLoading(false);
   };
   useEffect(() => {
-    void load();
-  }, [slug]);
+    const saved = reload !== lastReload.current;
+    lastReload.current = reload;
+    void load(saved ? "saved" : "initial");
+  }, [slug, reload]);
 
   useEffect(() => {
-    if (!dirty) {
+    // Embedded, the page's editor guards unsaved work for both.
+    if (!dirty || embedded) {
       return;
     }
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -616,9 +763,13 @@ export function StoryEditor({
     [story, t],
   );
 
+  const markEdited = () => {
+    rev.current += 1;
+    setDirty(true);
+  };
   const edit = (next: StoryDocument) => {
     setStory(next);
-    setDirty(true);
+    markEdited();
   };
   const setScene = (index: number, scene: StoryScene) =>
     story &&
@@ -677,13 +828,17 @@ export function StoryEditor({
     setSelected(Math.max(0, index - 1));
   };
 
-  const commit = async (message: string, actions: CommitAction[]) => {
+  const commit = async (
+    message: string,
+    actions: CommitAction[],
+    mode: "initial" | "saved" | "data",
+  ) => {
     setSaving(true);
     try {
       const result = await api.commit(message, actions);
       toast.success(t("editor.saved"), { description: result.message });
       watchBuild(result.id);
-      await load();
+      await load(mode);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         toast.error(t("editor.conflict.title"), {
@@ -697,12 +852,15 @@ export function StoryEditor({
     }
   };
 
-  const save = () => {
+  const documentActions = (titles?: Record<string, string>) => {
     if (!story || !views || validation) {
-      return;
+      return [];
     }
-    const actions: CommitAction[] = [];
-    const storyContent = json(story);
+    submittedRev.current = rev.current;
+    const actions: WriteAction[] = [];
+    const storyContent = json(
+      titles ? { ...story, title: { ...story.title, ...titles } } : story,
+    );
     if (storyContent !== storyFile?.content) {
       actions.push(
         storyFile?.commit
@@ -735,64 +893,51 @@ export function StoryEditor({
             },
       );
     }
+    return actions;
+  };
+
+  const save = () => {
+    const actions = documentActions();
     if (actions.length > 0) {
-      void commit(`story(${slug}): update`, actions);
+      void commit(`story(${slug}): update`, actions, "saved");
     }
   };
 
+  useEffect(() => {
+    onState?.({
+      dirty,
+      error: loadError ?? validation,
+      ready: !loading && !loadError && Boolean(story),
+    });
+  }, [onState, dirty, validation, loadError, loading, story]);
+
+  // Read at save time: always the current documents.
+  const actionsRef = useRef(documentActions);
+  actionsRef.current = documentActions;
+  useImperativeHandle(
+    handle,
+    () => ({ actions: (titles) => actionsRef.current(titles) }),
+    [],
+  );
+
   const createStory = () => {
-    const theme = {
-      background: "#030409",
-      foreground: "#f2f1ee",
-      muted: "#8b8f9c",
-      accent: "#7fd4ff",
-      accentSoft: "rgba(127, 212, 255, 0.18)",
-      surface: "rgba(3, 4, 9, 0.72)",
-    };
-    const skeleton: StoryDocument = {
-      schemaVersion: 1,
-      defaultLocale: site.defaultLocale,
-      title: { [site.defaultLocale]: slug },
-      themes: { default: theme },
-      scenes: [
+    const fresh = skeleton(slug, storyLayouts);
+    void commit(
+      `story(${slug}): create`,
+      [
         {
-          id: "intro",
-          role: "prelude",
-          name: { [site.defaultLocale]: "Intro" },
-          theme: "default",
-          layout: storyLayouts.includes("left")
-            ? "left"
-            : (storyLayouts[0] ?? "left"),
-          blocks: [
-            {
-              id: "intro-view",
-              type: "view",
-              slot: "stage",
-              view: "globe",
-              presentation: "background",
-            },
-            {
-              id: "intro-copy",
-              type: "copy",
-              slot: "copy",
-              heading: { [site.defaultLocale]: slug },
-            },
-          ],
+          action: "create",
+          path: `${base}/story.json`,
+          content: json(fresh.story),
+        },
+        {
+          action: "create",
+          path: `${base}/views.json`,
+          content: json(fresh.views),
         },
       ],
-    };
-    const skeletonViews: StoryViewsDocument = {
-      schemaVersion: 1,
-      views: [{ id: "globe", type: "projversor", config: { preset: "globe" } }],
-    };
-    void commit(`story(${slug}): create`, [
-      { action: "create", path: `${base}/story.json`, content: json(skeleton) },
-      {
-        action: "create",
-        path: `${base}/views.json`,
-        content: json(skeletonViews),
-      },
-    ]);
+      "initial",
+    );
   };
 
   const numbers = story
@@ -846,38 +991,40 @@ export function StoryEditor({
         !embedded && (preview ? "max-w-[1800px]" : "max-w-6xl"),
       )}
     >
-      <PageHeader
-        crumbs={embedded ? [] : crumbs}
-        title={embedded ? <span className="text-lg">{title}</span> : title}
-        actions={
-          <>
-            <span
-              className={cn(
-                "mr-1 text-xs",
-                dirty ? "text-warning" : "text-muted-foreground",
-              )}
-              aria-live="polite"
-            >
-              {dirty ? t("editor.unsaved") : t("editor.saved")}
-            </span>
-            <Button
-              variant="outline"
-              onClick={() => setPreview(!preview)}
-              aria-pressed={preview}
-            >
-              {preview ? <EyeOff /> : <Eye />}
-              {t("story.preview")}
-            </Button>
-            <Button
-              onClick={save}
-              disabled={saving || !dirty || Boolean(validation)}
-            >
-              <Send />
-              {saving ? t("editor.saving") : t("story.save")}
-            </Button>
-          </>
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          crumbs={crumbs}
+          title={title}
+          actions={
+            <>
+              <span
+                className={cn(
+                  "mr-1 text-xs",
+                  dirty ? "text-warning" : "text-muted-foreground",
+                )}
+                aria-live="polite"
+              >
+                {dirty ? t("editor.unsaved") : t("editor.saved")}
+              </span>
+              <Button
+                variant="outline"
+                onClick={() => setPreview(!preview)}
+                aria-pressed={preview}
+              >
+                {preview ? <EyeOff /> : <Eye />}
+                {t("story.preview")}
+              </Button>
+              <Button
+                onClick={save}
+                disabled={saving || !dirty || Boolean(validation)}
+              >
+                <Send />
+                {saving ? t("editor.saving") : t("story.save")}
+              </Button>
+            </>
+          }
+        />
+      )}
 
       <div
         role="status"
@@ -931,7 +1078,7 @@ export function StoryEditor({
               {t("story.scenes")} ({story.scenes.length})
             </TabsTrigger>
             <TabsTrigger value="views">
-              {t("story.views")} ({views?.views.length ?? "?"})
+              {t("story.views")} ({views?.views?.length ?? "?"})
             </TabsTrigger>
             <TabsTrigger value="data">
               {t("story.data")} ({dataFiles.length})
@@ -1037,7 +1184,7 @@ export function StoryEditor({
               value={viewsText}
               onChange={(event) => {
                 setViewsText(event.target.value);
-                setDirty(true);
+                markEdited();
               }}
             />
           </TabsContent>
@@ -1128,6 +1275,7 @@ export function StoryEditor({
                                   content: dataText,
                                 },
                           ],
+                          "data",
                         )
                       }
                     >

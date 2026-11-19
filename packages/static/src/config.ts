@@ -75,6 +75,11 @@ export interface CollectionConfig<
    * an issue of the entry, and the entry is not rendered.
    */
   load?: (entry: Entry<z.infer<S>>, context: LoadContext) => Promise<unknown>;
+  /**
+   * Where an entry sends visitors, if it only redirects: its URL gets a
+   * redirect page instead of the template, kept out of the sitemap.
+   */
+  redirect?: (entry: Entry<z.infer<S>>) => string | undefined;
 }
 
 export interface SiteConfig {

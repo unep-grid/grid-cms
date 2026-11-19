@@ -1,62 +1,9 @@
-import { ImagePlus, Pencil, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ImagePlus, X } from "lucide-react";
+import { useState } from "react";
 import { MediaPicker } from "@/components/MediaPicker";
 import { Button } from "@/components/ui/button";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
-import { api } from "@/lib/api";
-import { useI18n } from "@/lib/i18n";
-import { Link } from "@/lib/router";
 import { humanize, type Field } from "@/lib/schema";
-
-/** Picks the story a page shows, among `stories/<slug>/` folders. */
-function StoryField({
-  id,
-  value,
-  onChange,
-}: {
-  id: string;
-  value: unknown;
-  onChange: (value: string | undefined) => void;
-}) {
-  const { t } = useI18n();
-  const [slugs, setSlugs] = useState<string[]>([]);
-  useEffect(() => {
-    api.files("stories").then(
-      ({ files }) =>
-        setSlugs(
-          [...new Set(files.map((file) => file.path.split("/")[1] ?? ""))]
-            .filter(Boolean)
-            .sort(),
-        ),
-      () => setSlugs([]),
-    );
-  }, []);
-  const slug = typeof value === "string" ? value : "";
-  return (
-    <div className="flex gap-2">
-      <NativeSelect
-        id={id}
-        value={slug}
-        onChange={(event) => onChange(event.target.value || undefined)}
-      >
-        <option value="">{t("story.none")}</option>
-        {[...new Set([slug, ...slugs])].filter(Boolean).map((candidate) => (
-          <option key={candidate} value={candidate}>
-            {candidate}
-          </option>
-        ))}
-      </NativeSelect>
-      {slug && (
-        <Button variant="outline" size="sm" className="h-9" asChild>
-          <Link href={`/stories/${slug}`}>
-            <Pencil />
-            {t("story.edit")}
-          </Link>
-        </Button>
-      )}
-    </div>
-  );
-}
 
 function toDateInput(value: unknown): string {
   if (value instanceof Date) {
@@ -137,6 +84,7 @@ export function FieldsForm({
   return (
     <div className="grid gap-4">
       {fields
+        .filter((field) => field.kind !== "page-type")
         .filter((field) =>
           Object.entries(field.when ?? {}).every(
             ([name, expected]) => (data[name] ?? "") === expected,
@@ -239,15 +187,6 @@ export function FieldsForm({
                         : Number(event.target.value),
                     )
                   }
-                />
-              );
-              break;
-            case "story":
-              control = (
-                <StoryField
-                  id={id}
-                  value={value}
-                  onChange={(next) => onChange(field.name, next)}
                 />
               );
               break;

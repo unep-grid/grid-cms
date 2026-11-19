@@ -200,9 +200,26 @@ export async function build(
     alternates,
   });
 
+  const addRedirect = (from: string, to: string) => {
+    addPage(from, redirectPage(to));
+    redirects.add(outputPath(from));
+  };
+
   for (const entry of entries) {
     const collection = site.collections[entry.collection];
     if (!collection) {
+      continue;
+    }
+    const target = collection.redirect?.(entry);
+    if (target !== undefined) {
+      if (isRedirectTarget(target)) {
+        addRedirect(entry.url, target);
+      } else {
+        issues.push({
+          path: entry.path,
+          message: `Redirect target must be a site path or an https address: ${target}`,
+        });
+      }
       continue;
     }
     const props = { ...context(entry.locale, entry.translations), entry };
@@ -233,10 +250,6 @@ export async function build(
     }
   }
 
-  const addRedirect = (from: string, to: string) => {
-    addPage(from, redirectPage(to));
-    redirects.add(outputPath(from));
-  };
   for (const [from, to] of homeRedirects) {
     addRedirect(from, to);
   }
@@ -298,6 +311,14 @@ async function applyHomePage(
     });
     return redirects;
   }
+  const redirect = site.collections[home.collection]?.redirect;
+  if (chosen.some((entry) => redirect?.(entry))) {
+    issues.push({
+      path: home.settings,
+      message: `Home page "${key}" is a redirect`,
+    });
+    return redirects;
+  }
   const root = (locale: string) => fillRoute("/{locale}/", { locale });
   for (const entry of chosen) {
     redirects.set(entry.url, root(entry.locale));
@@ -311,8 +332,32 @@ async function applyHomePage(
   return redirects;
 }
 
+/**
+ * A redirect target: a root-relative path on this site, or an absolute
+ * https address. No other scheme, no protocol-relative `//host`, and no
+ * backslash or whitespace, which browsers may read as another host.
+ */
+export function isRedirectTarget(value: unknown): value is string {
+  if (typeof value !== "string" || value === "" || /[\s\\]/.test(value)) {
+    return false;
+  }
+  if (value.startsWith("/")) {
+    return !value.startsWith("//");
+  }
+  if (!value.startsWith("https://")) {
+    return false;
+  }
+  try {
+    return new URL(value).hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
 function redirectPage(target: string): string {
-  return `<!doctype html>\n<meta charset="utf-8"><meta http-equiv="refresh" content="0; url=${target}"><link rel="canonical" href="${target}">\n`;
+  // Targets can come from content: escape them as attribute values.
+  const href = target.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  return `<!doctype html>\n<meta charset="utf-8"><meta http-equiv="refresh" content="0; url=${href}"><link rel="canonical" href="${href}"><a href="${href}">${href}</a>\n`;
 }
 
 function escapeXml(value: string): string {

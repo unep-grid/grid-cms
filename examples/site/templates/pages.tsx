@@ -17,8 +17,7 @@ type NewsData = BaseData & {
 };
 
 type StoryData = BaseData & {
-  type: "page" | "story" | "embed";
-  story?: string;
+  type: "page" | "story" | "embed" | "redirect";
   embed?: string;
   embedHeight?: number;
   summary?: string;
@@ -81,13 +80,12 @@ function EmbedFrame({ entry }: { entry: Entry<StoryData> }) {
 
 /**
  * Every page, by type: Markdown (`page`), a story (`story`) or an embedded
- * app (`embed`). The Markdown body follows the story or the frame.
+ * app (`embed`). Only a `page` shows its body. Redirects never get here:
+ * the collection's `redirect` turns them into redirect pages.
  */
 export const Page: EntryTemplate<StoryData> = ({ entry, ...context }) => {
-  const story = entry.data.type === "story" ? loadedStory(entry) : undefined;
-  const body = entry.body.trim() && (
-    <div class="prose" dangerouslySetInnerHTML={{ __html: entry.html }} />
-  );
+  const { type } = entry.data;
+  const story = type === "story" ? loadedStory(entry) : undefined;
   return (
     <Layout {...context} title={entry.data.title} story={Boolean(story)}>
       {story ? (
@@ -97,10 +95,10 @@ export const Page: EntryTemplate<StoryData> = ({ entry, ...context }) => {
           <h1>{entry.data.title}</h1>
         </div>
       )}
-      {entry.data.type === "embed" && entry.data.embed && (
-        <EmbedFrame entry={entry} />
+      {type === "embed" && entry.data.embed && <EmbedFrame entry={entry} />}
+      {type === "page" && entry.body.trim() && (
+        <div class="prose" dangerouslySetInnerHTML={{ __html: entry.html }} />
       )}
-      {body}
     </Layout>
   );
 };

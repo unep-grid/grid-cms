@@ -10,7 +10,13 @@ export type {
   PageContext,
   SiteConfig,
 } from "./config.ts";
-export { build, fillRoute, loadEntries, outputPath } from "./build.ts";
+export {
+  build,
+  fillRoute,
+  isRedirectTarget,
+  loadEntries,
+  outputPath,
+} from "./build.ts";
 export type { BuildIssue, BuildOptions, BuildResult } from "./build.ts";
 export { markdownToHtml, splitFrontmatter } from "./markdown.ts";
 export { memorySource } from "./source.ts";

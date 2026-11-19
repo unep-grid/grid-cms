@@ -8,9 +8,15 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { LocaleChip, PageHeader, StatusBadge } from "@/components/common";
+import {
+  TypeBadge,
+  pageTypeField,
+  pageTypeOf,
+  type PageType,
+} from "@/components/PageType";
 import { Button } from "@/components/ui/button";
 import { Input, Label, NativeSelect } from "@/components/ui/input";
 import {
@@ -24,7 +30,11 @@ import {
 import { FieldsForm } from "@/editor/FieldsForm";
 import { MarkdownEditor } from "@/editor/MarkdownEditor";
 import { PreviewPane } from "@/editor/PreviewPane";
-import { StoryEditor } from "@/pages/StoryEditor";
+import {
+  StoryEditor,
+  type StoryHandle,
+  type StoryState,
+} from "@/pages/StoryEditor";
 import {
   ApiError,
   api,
@@ -133,6 +143,7 @@ export function Editor({
     () => (config ? fieldsOf(config.schema) : []),
     [config],
   );
+  const typeField = useMemo(() => pageTypeField(collection), [collection]);
 
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [active, setActive] = useState<string>("");
@@ -143,8 +154,13 @@ export function Editor({
   const [deleting, setDeleting] = useState(false);
   const [history, setHistory] = useState<CommitInfo[]>([]);
   const [editorVersion, setEditorVersion] = useState(0);
-  const [pageTab, setPageTab] = useState<"page" | "story">("page");
   const [intent, setIntent] = useState<{ publish?: boolean }>({});
+  // A story page: the story editor's state, and how to save its files.
+  const [storyState, setStoryState] = useState<StoryState>({ dirty: false });
+  const [storyReload, setStoryReload] = useState(0);
+  // Bumped to drop the story's unsaved edits (a conflict reloaded theirs).
+  const [storyReset, setStoryReset] = useState(0);
+  const storyHandle = useRef<StoryHandle>(null);
 
   // Sync drafts with the repo, keeping unsaved work.
   useEffect(() => {
@@ -172,6 +188,7 @@ export function Editor({
       const params = new URLSearchParams(search);
       const fresh = params.get("new");
       if (fresh && !next[fresh] && site.locales.includes(fresh)) {
+        const type = params.get("type");
         next[fresh] = {
           locale: fresh,
           slug: docKey,
@@ -181,6 +198,10 @@ export function Editor({
             status: "draft",
             date: new Date().toISOString().slice(0, 10),
             translationKey: docKey,
+            // Picked in New entry, fixed after.
+            ...(typeField && type && typeField.options?.includes(type)
+              ? { [typeField.name]: type }
+              : {}),
           },
           body: "",
           dirty: true,
@@ -189,7 +210,7 @@ export function Editor({
       }
       return next;
     });
-  }, [doc, loading, collection, docKey, search]);
+  }, [doc, loading, collection, docKey, search, typeField]);
 
   const locales = site.locales.filter((code) => drafts[code]);
   const current = drafts[active] ?? drafts[locales[0] ?? ""];
@@ -209,7 +230,16 @@ export function Editor({
     }
   }, [current?.path, current?.base?.commit?.id]);
 
-  const dirty = Object.values(drafts).some((draft) => draft.dirty);
+  const pageType: PageType = pageTypeOf(typeField, current?.data ?? {});
+  const isStory = pageType === "story";
+  // The story lives with the page, under its key (`storyFolder` of the site).
+  const storyDir = `stories/${docKey}`;
+  // A redirect renders nothing worth previewing.
+  const hasPreview = pageType !== "redirect";
+  const showPreview = preview && hasPreview;
+  const dirty =
+    Object.values(drafts).some((draft) => draft.dirty) ||
+    (isStory && storyState.dirty);
   useEffect(() => {
     if (!dirty) {
       return;
@@ -247,12 +277,7 @@ export function Editor({
     if (!current) {
       return;
     }
-    const data = { ...current.data, [name]: value };
-    // A page turning into a story gets its own story folder by default.
-    if (name === "type" && value === "story" && !data.story) {
-      data.story = docKey;
-    }
-    update({ data });
+    update({ data: { ...current.data, [name]: value } });
   };
 
   const previewDrafts = useMemo(
@@ -306,25 +331,62 @@ export function Editor({
         (issue) => `${draft.locale.toUpperCase()} · ${issue}`,
       ),
     );
+    if (isStory && storyState.error) {
+      problems.push(`${t("story.title")} · ${storyState.error}`);
+    } else if (isStory && !storyState.ready) {
+      // The story is still loading: saving now would commit the page alone.
+      problems.push(`${t("story.title")} · ${t("common.loading")}`);
+    }
     setIssues(problems);
-    if (problems.length > 0 || prepared.length === 0) {
+    // The story's files go in the same commit, its title following the
+    // page's: one save, one build.
+    const titles = Object.fromEntries(
+      Object.values(drafts).map((draft) => [
+        draft.locale,
+        String(draft.data.title ?? ""),
+      ]),
+    );
+    const storyActions =
+      isStory && problems.length === 0
+        ? (storyHandle.current?.actions(titles) ?? [])
+        : [];
+    if (
+      problems.length > 0 ||
+      (prepared.length === 0 && storyActions.length === 0)
+    ) {
       return;
     }
     const latest = (path: string, fallback?: string) =>
       options.force?.find((file) => file.path === path)?.commit?.id ?? fallback;
-    const actions: CommitAction[] = prepared.map((draft) => {
-      const content = fileContent(draft);
-      const lastCommitId = latest(draft.path, draft.base?.commit?.id);
-      return lastCommitId
-        ? { action: "update", path: draft.path, content, lastCommitId }
-        : { action: "create", path: draft.path, content };
+    const actions: CommitAction[] = [
+      ...prepared.map((draft) => ({
+        path: draft.path,
+        content: fileContent(draft),
+        lastCommitId: draft.base?.commit?.id,
+      })),
+      ...storyActions.map((action) => ({
+        path: action.path,
+        content: action.content ?? "",
+        lastCommitId:
+          action.action === "update" ? action.lastCommitId : undefined,
+      })),
+    ].map(({ path, content, lastCommitId }) => {
+      const base = latest(path, lastCommitId);
+      return base
+        ? { action: "update", path, content, lastCommitId: base }
+        : { action: "create", path, content };
     });
-    const verb = prepared.every((draft) => !draft.base)
-      ? "add"
-      : options.publish
-        ? "publish"
-        : "update";
-    const message = `content(${collection}): ${verb} ${docKey} (${prepared.map((draft) => draft.locale).join(", ")})`;
+    const verb =
+      prepared.length > 0 && prepared.every((draft) => !draft.base)
+        ? "add"
+        : options.publish
+          ? "publish"
+          : "update";
+    const scope = [
+      ...prepared.map((draft) => draft.locale),
+      ...(storyActions.length > 0 ? ["story"] : []),
+    ];
+    const message = `content(${collection}): ${verb} ${docKey} (${scope.join(", ")})`;
 
     setSaving(true);
     try {
@@ -341,6 +403,9 @@ export function Editor({
         }
         return next;
       });
+      if (storyActions.length > 0) {
+        setStoryReload((n) => n + 1);
+      }
       setConflict(undefined);
       setIntent({});
       toast.success(options.publish ? t("build.building") : t("editor.saved"), {
@@ -365,6 +430,9 @@ export function Editor({
 
   /** Drop our version of the conflicting files and load the current ones. */
   const reloadTheirs = async () => {
+    if ((conflict ?? []).some((path) => path.startsWith(`${storyDir}/`))) {
+      setStoryReset((n) => n + 1);
+    }
     const latest = await api.files("content");
     setDrafts((all) => {
       const next = { ...all };
@@ -393,8 +461,21 @@ export function Editor({
 
   /** Save ours on top of theirs, with the same intent (save or publish). */
   const overwrite = async () => {
-    const latest = await api.files("content");
-    await save({ ...intent, force: latest.files });
+    const [latest, story] = await Promise.all([
+      api.files("content"),
+      isStory
+        ? api.files(storyDir).catch(() => ({ files: [] as RepoFile[] }))
+        : { files: [] as RepoFile[] },
+    ]);
+    // Only the files reported in conflict take the newer base: any other
+    // file changed since still conflicts.
+    const paths = new Set(conflict ?? []);
+    await save({
+      ...intent,
+      force: [...latest.files, ...story.files].filter((file) =>
+        paths.has(file.path),
+      ),
+    });
   };
 
   const addTranslation = (code: string) => {
@@ -447,17 +528,38 @@ export function Editor({
       : undefined;
   const missing = site.locales.filter((code) => !drafts[code]);
   const title = String(current.data.title ?? "");
-  // A story page edits its story in a second tab.
-  const storySlug =
-    current.data.type === "story" && typeof current.data.story === "string"
-      ? current.data.story
-      : undefined;
+  // Fields of this type only (embed address, redirect target): the body of
+  // an embed or redirect page. The others go to Details.
+  const typeFields = fields.filter(
+    (field) => typeField && field.when?.[typeField.name] !== undefined,
+  );
+  const detailFields = fields.filter(
+    (field) => !typeFields.includes(field) && field.kind !== "page-type",
+  );
+  const titleInput = (
+    <div className="grid gap-1.5">
+      <Label htmlFor="title">
+        {t("new.field.title")} ({activeLocale.toUpperCase()})
+      </Label>
+      <Input
+        id="title"
+        lang={activeLocale}
+        value={title}
+        onChange={(event) => setField("title", event.target.value)}
+        className="h-11 text-base font-medium"
+      />
+    </div>
+  );
 
   return (
     <div
       className={cn(
         "mx-auto w-full px-4 py-6 lg:px-8",
-        preview ? "max-w-[1700px]" : "max-w-6xl",
+        showPreview
+          ? isStory
+            ? "max-w-[1800px]"
+            : "max-w-[1700px]"
+          : "max-w-6xl",
       )}
     >
       <PageHeader
@@ -481,14 +583,16 @@ export function Editor({
             >
               {dirty ? t("editor.unsaved") : t("editor.saved")}
             </span>
-            <Button
-              variant="outline"
-              onClick={() => setPreview(!preview)}
-              aria-pressed={preview}
-            >
-              {preview ? <EyeOff /> : <Eye />}
-              {preview ? t("editor.hidePreview") : t("editor.preview")}
-            </Button>
+            {hasPreview && (
+              <Button
+                variant="outline"
+                onClick={() => setPreview(!preview)}
+                aria-pressed={preview}
+              >
+                {preview ? <EyeOff /> : <Eye />}
+                {preview ? t("editor.hidePreview") : t("editor.preview")}
+              </Button>
+            )}
             {current.data.status === "published" ? (
               <Button onClick={() => void save()} disabled={saving || !dirty}>
                 <Send />
@@ -601,77 +705,74 @@ export function Editor({
         </div>
       )}
 
-      {storySlug && (
-        <div className="mb-4 flex gap-1 rounded-lg bg-muted p-1" role="tablist">
-          {(["page", "story"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={pageTab === tab}
-              onClick={() => setPageTab(tab)}
-              className={cn(
-                "flex-1 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground cursor-pointer sm:flex-none",
-                pageTab === tab && "bg-card text-foreground shadow-sm",
-              )}
-            >
-              {t(tab === "page" ? "editor.tabPage" : "editor.tabStory")}
-            </button>
-          ))}
+      {isStory ? (
+        // A story page: the story is the page. Its live preview sits next
+        // to the scenes; the page's fields come after.
+        <div className="space-y-6">
+          {titleInput}
+          <StoryEditor
+            key={`${storyDir}:${storyReset}`}
+            slug={docKey}
+            embedded
+            preview={showPreview}
+            reload={storyReload}
+            onState={setStoryState}
+            handle={storyHandle}
+            title={title}
+          />
+          <div className="grid gap-4 md:grid-cols-2">{sidebar()}</div>
         </div>
-      )}
-      {storySlug && pageTab === "story" && (
-        <StoryEditor key={storySlug} slug={storySlug} embedded />
-      )}
-
-      <div
-        className={cn(
-          "grid gap-6",
-          preview
-            ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-            : "lg:grid-cols-[minmax(0,1fr)_300px]",
-          // Kept mounted under the Story tab: the page draft stays as is.
-          storySlug && pageTab === "story" && "hidden",
-        )}
-      >
-        <div className="min-w-0 space-y-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="title">
-              {t("new.field.title")} ({activeLocale.toUpperCase()})
-            </Label>
-            <Input
-              id="title"
-              lang={activeLocale}
-              value={title}
-              onChange={(event) => setField("title", event.target.value)}
-              className="h-11 text-base font-medium"
-            />
+      ) : (
+        <div
+          className={cn(
+            "grid gap-6",
+            showPreview
+              ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+              : "lg:grid-cols-[minmax(0,1fr)_300px]",
+          )}
+        >
+          <div className="min-w-0 space-y-4">
+            {titleInput}
+            {pageType === "page" ? (
+              <div className="grid gap-1.5">
+                <span className="text-[13px] font-medium">
+                  {t("editor.body")}
+                </span>
+                <MarkdownEditor
+                  key={`${activeLocale}:${editorVersion}`}
+                  value={current.body}
+                  locale={activeLocale}
+                  onChange={(body) => update({ body })}
+                />
+              </div>
+            ) : (
+              // Embed and redirect: an address, no body.
+              <div className="rounded-xl border bg-card p-4">
+                <FieldsForm
+                  fields={typeFields}
+                  data={current.data}
+                  locale={activeLocale}
+                  onChange={setField}
+                />
+              </div>
+            )}
+            {showPreview && (
+              <div className="grid gap-4 sm:grid-cols-2">{sidebar()}</div>
+            )}
           </div>
-          <div className="grid gap-1.5">
-            <span className="text-[13px] font-medium">{t("editor.body")}</span>
-            <MarkdownEditor
-              key={`${activeLocale}:${editorVersion}`}
-              value={current.body}
-              locale={activeLocale}
-              onChange={(body) => update({ body })}
-            />
-          </div>
-          {preview && (
-            <div className="grid gap-4 sm:grid-cols-2">{sidebar()}</div>
+          {showPreview ? (
+            <div className="min-w-0 xl:sticky xl:top-20 xl:h-[calc(100vh-6rem)]">
+              <PreviewPane
+                files={files}
+                drafts={previewDrafts}
+                page={{ collection, locale: activeLocale, slug: current.slug }}
+              />
+            </div>
+          ) : (
+            <aside className="space-y-4">{sidebar()}</aside>
           )}
         </div>
-        {preview ? (
-          <div className="min-w-0 xl:sticky xl:top-20 xl:h-[calc(100vh-6rem)]">
-            <PreviewPane
-              files={files}
-              drafts={previewDrafts}
-              page={{ collection, locale: activeLocale, slug: current.slug }}
-            />
-          </div>
-        ) : (
-          <aside className="space-y-4">{sidebar()}</aside>
-        )}
-      </div>
+      )}
 
       <Dialog
         open={!!conflict}
@@ -739,10 +840,20 @@ export function Editor({
             </p>
           </div>
         </Section>
-        {fields.length > 0 && (
-          <Section title={t("editor.details")}>
+        {(detailFields.length > 0 || typeField) && (
+          <Section
+            title={t("editor.details")}
+            // Fixed at creation: shown, never edited.
+            aside={
+              typeField && (
+                <span title={t("new.typeFixed")}>
+                  <TypeBadge type={pageType} />
+                </span>
+              )
+            }
+          >
             <FieldsForm
-              fields={fields}
+              fields={detailFields}
               data={current?.data ?? {}}
               locale={activeLocale}
               onChange={setField}

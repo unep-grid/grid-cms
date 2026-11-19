@@ -4,7 +4,6 @@ import {
   type StoryViewsDocument,
 } from "@fxi/story";
 import type { Entry, LoadContext } from "@fxi/gridstatic";
-import { z } from "zod";
 
 /**
  * Layouts the projversor story adapter renders (`STORY_LAYOUTS` of
@@ -13,15 +12,17 @@ import { z } from "zod";
  */
 export const STORY_LAYOUTS = ["intro", "left", "right", "stage"] as const;
 
-/** Folder of a story: `stories/<slug>/` with story.json, views.json, data/. */
-export const STORY_SLUG = /^[a-z0-9][a-z0-9-]*$/;
-
-/** Frontmatter field naming the story a page, home or story entry shows. */
-export const storyField = z
-  .string()
-  .regex(STORY_SLUG)
-  .optional()
-  .meta({ widget: "story", description: "Story shown on this page" });
+/**
+ * A story page's story lives in `stories/<page key>/` (story.json,
+ * views.json, data/), the key being the page's translationKey or slug: a
+ * story is a page, not a separate document to pick.
+ */
+export function storyFolder(entry: {
+  slug: string;
+  data: { translationKey?: string };
+}): string {
+  return entry.data.translationKey ?? entry.slug;
+}
 
 export interface LoadedStory {
   slug: string;
@@ -34,12 +35,10 @@ export async function loadEntryStory(
   entry: Entry,
   { read }: LoadContext,
 ): Promise<LoadedStory | undefined> {
-  const { story: slug, type } = entry.data as { story?: string; type?: string };
-  // Only a story page shows its story; a leftover field on another type
-  // loads nothing.
-  if (!slug || (type !== undefined && type !== "story")) {
+  if ((entry.data as { type?: string }).type !== "story") {
     return undefined;
   }
+  const slug = storyFolder(entry);
   const json = async (file: string) => {
     const path = `stories/${slug}/${file}`;
     try {
