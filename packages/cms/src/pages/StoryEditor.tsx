@@ -535,6 +535,7 @@ function StoryPreview({
   views,
   scene,
   locale: fixedLocale,
+  onVerdict,
 }: {
   slug: string;
   story: StoryDocument;
@@ -542,6 +543,12 @@ function StoryPreview({
   scene?: string;
   /** Inside a page: the locale tab sets the language, no switch here. */
   locale?: string;
+  /**
+   * The renderer's verdict on the draft: `invalid` when it does not parse
+   * (blocks saving), `failed` when it does not mount (a warning: it may be
+   * this browser, e.g. no WebGL).
+   */
+  onVerdict?: (verdict: { invalid?: string; failed?: string }) => void;
 }) {
   const { t, locale } = useI18n();
   const { status } = useRepo();
@@ -553,27 +560,54 @@ function StoryPreview({
   );
   const previewLocale = fixedLocale ?? ownLocale;
 
+  const verdict = useRef(onVerdict);
+  verdict.current = onVerdict;
+  // The draft the frame should be judging: set as soon as an input changes,
+  // so a verdict on an older draft (or locale) is ignored.
+  const request = useRef(0);
+  const siteOrigin = siteUrl ? new URL(siteUrl).origin : undefined;
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (
-        event.source === frame.current?.contentWindow &&
-        (event.data as { type?: string })?.type === "story-preview-ready"
+        event.source !== frame.current?.contentWindow ||
+        event.origin !== siteOrigin
       ) {
+        return;
+      }
+      const data = event.data as {
+        type?: string;
+        message?: unknown;
+        request?: unknown;
+      };
+      if (data?.type === "story-preview-ready") {
         setReady(true);
+        return;
+      }
+      if (data?.request !== request.current) {
+        return;
+      }
+      if (data.type === "story-preview-valid") {
+        verdict.current?.({});
+      } else if (data?.type === "story-preview-invalid") {
+        verdict.current?.({ invalid: String(data.message ?? "") });
+      } else if (data?.type === "story-preview-failed") {
+        verdict.current?.({ failed: String(data.message ?? "") });
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [siteOrigin]);
 
   useEffect(() => {
     if (!ready || !views || !siteUrl) {
       return;
     }
+    const id = ++request.current;
     const timer = window.setTimeout(() => {
       frame.current?.contentWindow?.postMessage(
         {
           type: "story-preview",
+          request: id,
           slug,
           story,
           views,
@@ -854,6 +888,17 @@ export function StoryEditor({
     }
   }, [viewsText]);
 
+  // The renderer's own checks, from the live preview (views, layers,
+  // presets): only known while the preview is shown.
+  const [renderer, setRenderer] = useState<{
+    invalid?: string;
+    failed?: string;
+  }>({});
+  useEffect(() => {
+    if (!preview) {
+      setRenderer({});
+    }
+  }, [preview]);
   const validation = useMemo(() => {
     if (!story) {
       return undefined;
@@ -863,11 +908,11 @@ export function StoryEditor({
     }
     try {
       parseStoryDocuments(story, views, { layouts: storyLayouts });
-      return undefined;
     } catch (error) {
       return (error as Error).message;
     }
-  }, [story, views, storyLayouts, t]);
+    return renderer.invalid;
+  }, [story, views, storyLayouts, renderer.invalid, t]);
   const scopeLocales = (pageLocales ?? site.locales).join(",");
   const scope = useMemo<LocaleScope>(
     () => ({
@@ -888,8 +933,13 @@ export function StoryEditor({
     [story, titlesKey],
   );
   const warnings = useMemo(
-    () => (merged ? qualityChecks(merged, scope.locales, t) : []),
-    [merged, scope.locales, t],
+    () => [
+      ...(renderer.failed
+        ? [t("story.previewFailed", { reason: renderer.failed })]
+        : []),
+      ...(merged ? qualityChecks(merged, scope.locales, t) : []),
+    ],
+    [merged, scope.locales, renderer.failed, t],
   );
 
   const markEdited = () => {
@@ -1435,6 +1485,7 @@ export function StoryEditor({
                 views={views}
                 scene={scene?.id}
                 locale={scope.active}
+                onVerdict={setRenderer}
               />
             </div>
           )}

@@ -26,6 +26,7 @@ window.addEventListener("message", async (event) => {
     locale?: string;
     labels?: StoryLabels;
     scene?: string;
+    request?: number;
   };
   if (event.source !== window.parent || message?.type !== "story-preview") {
     return;
@@ -36,8 +37,25 @@ window.addEventListener("message", async (event) => {
   host.replaceChildren();
   status.textContent = "";
   const locale = message.locale ?? "en";
+  // The verdict, for the request it answers: `invalid` when the documents
+  // do not parse (the editor refuses to save), `failed` when they do not
+  // mount (a warning: the renderer checks views when it mounts them, and
+  // this browser may lack WebGL).
+  const request = message.request;
+  let documents: ReturnType<typeof parseStory>;
   try {
-    const documents = parseStory(message.story, message.views);
+    documents = parseStory(message.story, message.views);
+    window.parent.postMessage({ type: "story-preview-valid", request }, "*");
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    status.textContent = reason;
+    window.parent.postMessage(
+      { type: "story-preview-invalid", message: reason, request },
+      "*",
+    );
+    return;
+  }
+  try {
     const story = await mountStory(host, {
       source: documents,
       contentUrl: new URL(`/stories/${message.slug}/`, location.href),
@@ -61,8 +79,13 @@ window.addEventListener("message", async (event) => {
     await story.ready;
   } catch (error) {
     if (current === generation) {
-      status.textContent =
-        error instanceof Error ? error.message : String(error);
+      const reason = error instanceof Error ? error.message : String(error);
+      status.textContent = reason;
+      // A view the renderer refuses, or no WebGL: a warning, not a block.
+      window.parent.postMessage(
+        { type: "story-preview-failed", message: reason, request },
+        "*",
+      );
     }
   }
 });
