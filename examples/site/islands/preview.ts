@@ -12,13 +12,25 @@ import { resolveLocalizedText, type LocalizedText } from "@fxi/story";
  * `{ type: "story-preview", slug, story, views, locale, labels }`; files the
  * widgets read come from the published story folder. It also asks for a
  * frame of a scene (`story-snapshot`), its fallback image.
+ *
+ * A new draft of the same story, locale and labels is applied in place
+ * when the renderer offers `update()`: the sphere, its layers and the
+ * scroll stay. Anything else mounts the story anew.
  */
 const host = document.getElementById("story")!;
 const status = document.getElementById("status")!;
 let destroy: (() => void) | undefined;
+/** The mounted story's in-place edit, when the renderer offers one. */
+let update: ((documents: StoryDocuments) => Promise<void>) | undefined;
+/** What the mounted story was mounted with: slug, locale and labels. */
+let mountedKey = "";
+/** The scene the editor asked for last: scrolled to only when it changes. */
+let askedScene: string | undefined;
 /** The mounted story's frame grab, when the renderer offers one. */
 let snapshot: ((options?: SnapshotOptions) => Promise<Blob>) | undefined;
 let generation = 0;
+
+type StoryDocuments = ReturnType<typeof parseStory>;
 
 interface SnapshotOptions {
   type?: string;
@@ -55,21 +67,21 @@ window.addEventListener("message", (event) => {
 
 async function show(message: PreviewMessage): Promise<void> {
   const current = ++generation;
-  destroy?.();
-  destroy = undefined;
-  snapshot = undefined;
-  host.replaceChildren();
-  status.textContent = "";
   const locale = message.locale ?? "en";
+  // A new scene asked for is scrolled to; the same one again (the editor
+  // sends it with every draft) leaves the scroll where the author is.
+  const scene = message.scene !== askedScene ? message.scene : undefined;
+  askedScene = message.scene;
   // The verdict, for the request it answers: `invalid` when the documents
   // do not parse (the editor refuses to save), `failed` when they do not
   // mount (a warning: this browser may lack WebGL).
   const request = message.request;
-  let documents: ReturnType<typeof parseStory>;
+  let documents: StoryDocuments;
   try {
     documents = parseStory(message.story, message.views);
     window.parent.postMessage({ type: "story-preview-valid", request }, "*");
   } catch (error) {
+    // The last valid draft stays on screen, under the reason.
     const reason = error instanceof Error ? error.message : String(error);
     status.textContent = reason;
     window.parent.postMessage(
@@ -78,6 +90,44 @@ async function show(message: PreviewMessage): Promise<void> {
     );
     return;
   }
+  status.textContent = "";
+  const mounted = () =>
+    window.parent.postMessage(
+      { type: "story-preview-mounted", request, snapshot: Boolean(snapshot) },
+      "*",
+    );
+  const failed = (error: unknown) => {
+    const reason = error instanceof Error ? error.message : String(error);
+    status.textContent = reason;
+    window.parent.postMessage(
+      { type: "story-preview-failed", message: reason, request },
+      "*",
+    );
+  };
+  const key = JSON.stringify([message.slug, locale, message.labels]);
+  if (update && key === mountedKey) {
+    try {
+      await update(documents);
+      if (current === generation) {
+        if (scene) {
+          sceneElement(scene)?.scrollIntoView({ block: "center" });
+        }
+        mounted();
+      }
+    } catch (error) {
+      // The story stays mounted: its view did not show, like a failed mount.
+      if (current === generation) {
+        failed(error);
+      }
+    }
+    return;
+  }
+  destroy?.();
+  destroy = undefined;
+  update = undefined;
+  snapshot = undefined;
+  mountedKey = "";
+  host.replaceChildren();
   try {
     const story = await mountStory(host, {
       source: documents,
@@ -94,29 +144,31 @@ async function show(message: PreviewMessage): Promise<void> {
       return;
     }
     destroy = story.destroy;
-    // Renderers before `snapshot()` simply offer no capture.
-    const grab = (
-      story as { snapshot?: (options?: SnapshotOptions) => Promise<Blob> }
-    ).snapshot;
-    snapshot = typeof grab === "function" ? grab.bind(story) : undefined;
+    // Renderers before `snapshot()` simply offer no capture, and those
+    // before `update()` mount every draft anew.
+    const offers = story as {
+      snapshot?: (options?: SnapshotOptions) => Promise<Blob>;
+      update?: (documents: StoryDocuments) => Promise<void>;
+    };
+    snapshot =
+      typeof offers.snapshot === "function"
+        ? offers.snapshot.bind(story)
+        : undefined;
+    update =
+      typeof offers.update === "function"
+        ? offers.update.bind(story)
+        : undefined;
+    mountedKey = key;
     if (message.scene) {
       sceneElement(message.scene)?.scrollIntoView({ block: "center" });
     }
     await story.ready;
     if (current === generation) {
-      window.parent.postMessage(
-        { type: "story-preview-mounted", request, snapshot: Boolean(snapshot) },
-        "*",
-      );
+      mounted();
     }
   } catch (error) {
     if (current === generation) {
-      const reason = error instanceof Error ? error.message : String(error);
-      status.textContent = reason;
-      window.parent.postMessage(
-        { type: "story-preview-failed", message: reason, request },
-        "*",
-      );
+      failed(error);
     }
   }
 }

@@ -734,7 +734,7 @@ function StoryPreview({
         },
         new URL(siteUrl).origin,
       );
-    }, 500);
+    }, 250);
     return () => window.clearTimeout(timer);
   }, [ready, slug, story, views, scene, previewLocale, siteUrl]);
 
