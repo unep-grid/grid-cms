@@ -6,6 +6,7 @@ export interface Env {
   mode: "mock" | "gitlab";
   port: number;
   sitePort: number;
+  siteUrl?: string;
   /** Public origin of the CMS, for OAuth redirects. */
   publicUrl: string;
   /** Working copy of the site repo (mock mode) and the build output. */
@@ -79,6 +80,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
   return {
     mode,
     port,
+    siteUrl: source.SITE_URL,
     sitePort: Number(get("SITE_PORT", "8788")),
     publicUrl,
     dataDir,

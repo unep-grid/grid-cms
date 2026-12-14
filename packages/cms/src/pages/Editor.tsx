@@ -734,7 +734,7 @@ export function Editor({
       ) : (
         <div
           className={cn(
-            "grid gap-6",
+            "grid grid-cols-1 gap-6",
             showPreview
               ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
               : "lg:grid-cols-[minmax(0,1fr)_300px]",
@@ -778,7 +778,7 @@ export function Editor({
               />
             </div>
           ) : (
-            <aside className="space-y-4">{sidebar()}</aside>
+            <aside className="min-w-0 space-y-4">{sidebar()}</aside>
           )}
         </div>
       )}
@@ -870,7 +870,7 @@ export function Editor({
           </Section>
         )}
         <Section title={t("editor.translations")}>
-          <ul className="grid gap-2">
+          <ul className="grid grid-cols-1 gap-2">
             {site.locales.map((code) => {
               const draft = drafts[code];
               return (
@@ -921,7 +921,7 @@ export function Editor({
             title={t("editor.history")}
             aside={<History className="size-4 text-muted-foreground" />}
           >
-            <ol className="grid gap-2.5">
+            <ol className="grid grid-cols-1 gap-2.5">
               {history.slice(0, 6).map((commit) => (
                 <li key={commit.id} className="text-xs">
                   <p className="truncate font-medium">{commit.message}</p>

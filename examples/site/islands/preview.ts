@@ -1,4 +1,6 @@
 import "@fxi/projversor/story.css";
+import "./widgets.css";
+import { WIDGETS } from "./widgets/registry";
 import {
   mountStory,
   parseStory,
@@ -131,7 +133,8 @@ async function show(message: PreviewMessage): Promise<void> {
   try {
     const story = await mountStory(host, {
       source: documents,
-      contentUrl: new URL(`/stories/${message.slug}/`, location.href),
+      widgets: WIDGETS,
+      contentUrl: new URL("/", location.href),
       t: {
         locale,
         text: (value: LocalizedText) =>

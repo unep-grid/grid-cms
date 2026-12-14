@@ -1,0 +1,565 @@
+/* Widgets of the home page stories: key numbers, logos, Niño charts. The story itself is styled by @fxi/projversor/story.css. */
+
+/* Partner logos, under the text of a step. */
+.zs-logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px 36px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zs-logos a {
+  display: block;
+  opacity: 0.8;
+  transition: opacity 200ms;
+}
+
+.zs-logos a:hover,
+.zs-logos a:focus-visible {
+  opacity: 1;
+}
+
+.zs-logos img {
+  display: block;
+  width: auto;
+  height: calc(36px * var(--zs-logo-scale, 1));
+}
+/* Key numbers: one row, no boxes; it scrolls sideways when narrow. */
+.zs-numbers {
+  display: grid;
+  grid-auto-columns: minmax(150px, 1fr);
+  grid-auto-flow: column;
+  gap: 0;
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+
+.zs-number {
+  scroll-snap-align: start;
+  animation: zs-rise 900ms var(--zs-ease) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+.zs-number-card {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  height: 100%;
+  padding: 4px 18px 6px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* A hairline on the left, lit by the accent on hover. */
+.zs-number-card::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 1px;
+  background: var(--zs-line);
+  transition: background 300ms;
+}
+
+.zs-number-card:hover::before,
+.zs-number-card:focus-visible::before {
+  background: var(--zs-accent);
+}
+
+.zs-number-card:focus-visible {
+  outline: 1px solid var(--zs-accent);
+  outline-offset: 2px;
+}
+
+.zs-number-card:disabled {
+  cursor: default;
+}
+
+.zs-number-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--zs-muted);
+}
+
+.zs-number-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: color 300ms;
+}
+
+.zs-number-card:hover .zs-number-value,
+.zs-number-card:focus-visible .zs-number-value {
+  color: var(--zs-accent);
+}
+
+.zs-number-unit {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--zs-muted);
+}
+
+.zs-number-spark {
+  display: block;
+  height: 30px;
+  color: var(--zs-muted);
+}
+
+.zs-number-spark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The chart draws itself from the past to now once its data lands. */
+.zs-number:not(.is-loading) .zs-number-spark svg {
+  animation: zs-wipe 1600ms var(--zs-ease) both;
+  animation-delay: calc(200ms + var(--i, 0) * 90ms);
+}
+
+.zs-number-basis {
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--zs-muted);
+}
+
+.zs-number.is-loading .zs-number-value {
+  animation: zs-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes zs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes zs-wipe {
+  from {
+    clip-path: inset(-4px 100% -4px 0);
+  }
+  to {
+    clip-path: inset(-4px -4px -4px 0);
+  }
+}
+
+/* Charts: measures thin and muted, the running mean carries the palette. */
+.zs-chart {
+  overflow: visible;
+}
+
+.zs-chart path,
+.zs-chart line {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Flat colors, no ramp along time: measures in viridis teal, the running
+   mean and the headline value in viridis yellow. */
+.zs-chart-measures {
+  stroke: var(--zs-chart-measure);
+  stroke-width: 1;
+  opacity: 0.8;
+}
+
+.zs-chart-bars .zs-chart-measures {
+  stroke: none;
+  fill: var(--zs-chart-measure);
+  opacity: 1;
+}
+
+.zs-chart-smooth {
+  stroke: var(--zs-chart-mean);
+  stroke-width: 1.75;
+}
+
+.zs-chart-bars .zs-chart-smooth {
+  stroke-width: 1.5;
+}
+
+.zs-chart-zero {
+  stroke: var(--zs-ink);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.35;
+}
+
+.zs-chart-value {
+  fill: var(--zs-chart-mean);
+}
+
+.zs-chart-grid line {
+  stroke: var(--zs-line);
+}
+
+.zs-chart-grid text {
+  fill: var(--zs-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dialog of one key number. */
+.zs-dialog {
+  width: min(880px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 28px clamp(16px, 4vw, 40px) 24px;
+  border: 1px solid var(--zs-line);
+  border-radius: 6px;
+  background: var(--zs-bg);
+  color: var(--zs-ink);
+  pointer-events: auto;
+  overflow: auto;
+}
+
+.zs-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.66);
+  backdrop-filter: blur(4px);
+}
+
+.zs-dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--zs-line);
+  border-radius: 50%;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.zs-dialog-close:hover,
+.zs-dialog-close:focus-visible {
+  border-color: var(--zs-accent);
+  color: var(--zs-accent);
+}
+
+.zs-dialog-title {
+  margin: 0 48px 6px 0;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.zs-dialog-value {
+  margin: 0 0 20px;
+  color: var(--zs-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.zs-dialog-value strong {
+  font-size: 1.4em;
+  color: var(--zs-ink);
+}
+
+.zs-dialog-chart {
+  color: var(--zs-muted);
+}
+
+.zs-dialog-chart svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.zs-dialog-text {
+  max-width: 68ch;
+  margin: 18px 0 12px;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--zs-ink) 84%, transparent);
+}
+
+.zs-dialog-links {
+  margin: 0;
+  font-size: 12px;
+  color: var(--zs-muted);
+}
+
+.zs-dialog-links a {
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--zs-accent) 60%, transparent);
+}
+
+.zs-dialog-links a:hover {
+  color: var(--zs-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zs-number,
+  .zs-number.is-loading .zs-number-value,
+  .zs-number:not(.is-loading) .zs-number-spark svg {
+    animation: none;
+  }
+}
+
+/* ---- Niño 3.4 chart ---------------------------------------------------- */
+
+.zs-text > .zs-nino {
+  margin-top: 22px;
+}
+
+.zs-nino svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.zs-nino-grid line {
+  stroke: var(--zs-line);
+  stroke-dasharray: 2 4;
+}
+
+.zs-nino-grid .zs-nino-zero {
+  stroke: rgba(255, 255, 255, 0.32);
+  stroke-dasharray: none;
+}
+
+.zs-nino-grid text {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  fill: var(--zs-muted);
+}
+
+.zs-nino-grid .zs-nino-y {
+  text-anchor: end;
+}
+
+.zs-nino-grid .zs-nino-x {
+  text-anchor: middle;
+}
+
+.zs-nino-series path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.zs-nino-weekly {
+  stroke: var(--zs-ink);
+  stroke-width: 2.4;
+}
+
+.zs-nino-daily {
+  stroke: var(--zs-accent);
+  stroke-width: 1.4;
+}
+
+.zs-nino-forecast {
+  stroke: var(--zs-accent);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 3;
+}
+
+.zs-nino-record line {
+  stroke: var(--zs-muted);
+  stroke-dasharray: 4 3;
+}
+
+.zs-nino-record text {
+  font-size: 10px;
+  fill: var(--zs-muted);
+}
+
+.zs-nino-end circle {
+  fill: var(--zs-ink);
+}
+
+.zs-nino-end text {
+  font-size: 15px;
+  font-weight: 800;
+  fill: var(--zs-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.zs-nino-cursor {
+  stroke: var(--zs-accent);
+  opacity: 0;
+  transition: opacity 300ms;
+}
+
+.zs-nino-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: var(--zs-muted);
+}
+
+.zs-nino-key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zs-nino-swatch {
+  width: 18px;
+  border-top: 2px solid var(--zs-ink);
+}
+
+.zs-nino-key .is-daily .zs-nino-swatch {
+  border-top: 1.5px solid var(--zs-accent);
+}
+
+.zs-nino-key .is-forecast .zs-nino-swatch {
+  border-top: 1.5px dashed var(--zs-accent);
+}
+
+.zs-nino-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--zs-muted);
+}
+
+/* Two header rows on phones: the key starts under both. */
+@media (max-width: 640px) {
+  .zs-legend,
+  .zs-story[data-layout] .zs-legend {
+    top: 108px;
+  }
+}
+
+/* On phones the key sits at the top: its shade falls from the header. */
+@media (max-width: 899px) {
+  .zs-legend::before {
+    top: calc(-1 * var(--zs-header-h));
+    bottom: auto;
+    height: calc(100% + var(--zs-header-h) + 70px);
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--zs-bg) 78%, transparent) 0%,
+      color-mix(in srgb, var(--zs-bg) 55%, transparent) 55%,
+      transparent 100%
+    );
+  }
+}
+
+/* Beside the view, in the right column it leaves. */
+.zs-stage-widget[data-layout="stage"][data-widget="nino-events"] {
+  left: max(61%, calc(100% - 620px));
+  right: calc(var(--zs-gutter) * 0.6 + 28px + 24px);
+}
+
+@media (max-width: 899px) {
+  .zs-story[data-layout] .zs-stage-widget[data-widget="nino-events"] {
+    top: auto;
+    bottom: 10px;
+    left: var(--zs-gutter);
+    right: calc(var(--zs-gutter) + 20px);
+  }
+}
+
+/* ---- Niño 3.4 through the strong El Niño years ------------------------- */
+
+.zs-events svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.zs-events-title {
+  margin: 0 0 4px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--zs-ink);
+}
+
+.zs-events-window {
+  fill: color-mix(in srgb, var(--zs-accent) 8%, transparent);
+}
+
+.zs-events-grid line {
+  stroke: var(--zs-line);
+  stroke-dasharray: 2 4;
+}
+
+.zs-events-grid .zs-events-zero {
+  stroke: rgba(255, 255, 255, 0.32);
+  stroke-dasharray: none;
+}
+
+.zs-events-grid text {
+  font-size: 10px;
+  fill: var(--zs-muted);
+}
+
+.zs-events-y {
+  text-anchor: end;
+}
+
+.zs-events-x {
+  text-anchor: middle;
+}
+
+.zs-events-series path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.zs-events-series .is-past {
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 1.2;
+}
+
+.zs-events-series .is-current {
+  stroke: var(--zs-accent);
+  stroke-width: 2.6;
+}
+
+.zs-events-labels text {
+  font-size: 10px;
+  fill: var(--zs-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.zs-events-labels .is-current {
+  font-size: 12px;
+  font-weight: 800;
+  fill: var(--zs-accent);
+}
+
+.zs-events-dot {
+  fill: var(--zs-accent);
+}
+
+.zs-events-cursor {
+  stroke: var(--zs-ink);
+  stroke-opacity: 0.55;
+  opacity: 0;
+}
+
+.zs-events-note {
+  margin: 4px 0 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--zs-muted);
+}

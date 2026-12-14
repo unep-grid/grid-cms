@@ -5,3 +5,6 @@ dist/
 .env
 .data/
 dist-islands/
+
+/server/target/
+.env.staging

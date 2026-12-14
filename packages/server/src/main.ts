@@ -11,6 +11,17 @@ import { localRepo } from "./repo.ts";
 import { sealer } from "./session.ts";
 
 const env = readEnv();
+if (Boolean(env.s3.key) !== Boolean(env.s3.secret)) {
+  throw new Error("Set S3_KEY and S3_SECRET together");
+}
+if (
+  process.env.REQUIRE_S3 === "1" &&
+  (!env.s3.key || !env.s3.prefix.endsWith("/"))
+) {
+  throw new Error(
+    "Staging requires S3 credentials and a dedicated prefix ending in /",
+  );
+}
 const repo =
   env.mode === "mock"
     ? await localRepo(join(env.dataDir, "repo"), env.seedDir)
@@ -42,16 +53,24 @@ if (env.cmsDist) {
   app.get("*", serveStatic({ root, path: "index.html" }));
 }
 
-serve({ fetch: app.fetch, port: env.port }, () => {
-  console.log(
-    `gridcms server  http://localhost:${env.port}  (${env.mode} mode)`,
-  );
-  console.log(
-    `  media store   ${env.s3.key ? `s3://${env.s3.bucket}/${env.s3.prefix}` : "memory (no S3_KEY)"}`,
-  );
-});
+const worker = process.env.GRIDCMS_WORKER === "1";
+serve(
+  {
+    fetch: app.fetch,
+    port: env.port,
+    hostname: worker ? "127.0.0.1" : undefined,
+  },
+  () => {
+    console.log(
+      `gridcms server  http://localhost:${env.port}  (${env.mode} mode)`,
+    );
+    console.log(
+      `  media store   ${env.s3.key ? `s3://${env.s3.bucket}/${env.s3.prefix}` : "memory (no S3_KEY)"}`,
+    );
+  },
+);
 
-if (builder) {
+if (builder && !worker) {
   // The built site, on its own origin (stands in for next.unepgrid.ch).
   const site = new Hono();
   site.route("/", mediaRoutes(store));
@@ -59,5 +78,5 @@ if (builder) {
   serve({ fetch: site.fetch, port: env.sitePort }, () => {
     console.log(`  live site     ${siteUrl(env)}`);
   });
-  void builder.trigger();
 }
+void builder?.trigger();

@@ -1,0 +1,24 @@
+services:
+  gridcms:
+    build: .
+    image: gridcms:local
+    environment:
+      PUBLIC_URL: http://localhost:8080
+      SITE_URL: http://localhost:8081
+      STAGING_PASSWORD: ${STAGING_PASSWORD:?Set STAGING_PASSWORD in .env.staging}
+      S3_BUCKET: ${S3_BUCKET:-unepgrid-site}
+      S3_PREFIX: ${S3_PREFIX:-gridcms-staging/}
+      S3_KEY: ${S3_KEY:-}
+      S3_SECRET: ${S3_SECRET:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - demo:/app/.data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  demo:

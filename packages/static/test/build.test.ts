@@ -114,7 +114,9 @@ describe("build (example site)", async () => {
       'http-equiv="refresh" content="0; url=/fr/"',
     );
     // Links follow: the Stories list and the translations point at the root.
-    expect(page("fr/stories/index.html")).toContain('<a href="/fr/">');
+    expect(page("fr/stories/index.html")).toMatch(
+      /<main>.*?<li>.*?<a [^>]*href="\/fr\/"/,
+    );
     expect(page("fr/index.html")).toContain('hreflang="en" href="/en/"');
     // Redirects stay out of the sitemap.
     expect(page("sitemap.xml")).not.toContain("2026-11-planet");

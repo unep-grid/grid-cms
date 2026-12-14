@@ -1,20 +1,32 @@
 # gridcms
 
-A git-based CMS for static sites. Editors log in with GitLab, every save is a
-commit, and sites build from Markdown with TSX templates.
+A Git-based CMS for static sites. Every save is a commit, and sites build
+from Markdown with TSX templates. The team demo uses mock identities.
+[unep-grid/grid-cms](https://github.com/unep-grid/grid-cms) hosts the source.
+GitHub sign-in and team roles are planned.
 
 | Package                                   | Role                                                        |
 | ----------------------------------------- | ----------------------------------------------------------- |
+| `server/`                                 | Rust/Axum staging backend, access control and site delivery |
 | `packages/static` (`@fxi/gridstatic`)     | Renderer shared by CI and the editor's live preview         |
 | `packages/server` (`@fxi/gridcms-server`) | Thin stateless server: GitLab login, commit proxy, S3 media |
 | `packages/cms` (`@fxi/gridcms`)           | Editor app: React, shadcn-style UI, Tiptap Markdown editor  |
 | `examples/site`                           | Example site, a stand-in for `unepgrid.static`              |
 
-## Demo
+## Team demo on Kubernetes
+
+See the [staging guide](deploy/README.md) for Docker Compose, Kubernetes,
+Exoscale S3, the Playwright smoke test and rollback. The proposed editor and
+site hosts are `cms.staging.unepgrid.ch` and `site.staging.unepgrid.ch`.
+The deployment uses one pod, a persistent local Git repository and a private
+Node worker. The shared password is a temporary gate for internal testing.
+
+## Local development
 
 ```bash
 npm install
-cp .env.demo .env        # set S3_KEY / S3_SECRET (optional: memory store without)
+npm run build:islands -w examples/site
+# Optional: copy .env.demo to .env and supply S3 credentials
 npm run dev
 ```
 
@@ -31,7 +43,7 @@ The demo runs in **mock mode**:
 - **Content:** commits go to a real local git repo at `.data/repo`, seeded
   from `examples/site`. Inspect it with
   `git -C .data/repo log --format='%an | %s'`.
-- **Media:** files go to the S3 bucket under `S3_PREFIX` (default `demo/`).
+- **Media:** without S3 keys, files stay in memory. Otherwise they go to `S3_PREFIX` (default `demo/`).
 
 `npm run demo:reset` deletes `.data` to start over.
 
@@ -92,7 +104,7 @@ const news = defineCollection({
 - **Markdown** is GFM. Raw HTML is dropped and the output is sanitized.
 - **Clean saves:** saving keeps unchanged frontmatter byte for byte and
   normalizes soft wraps, so diffs stay small.
-- **Server writes:** only `content/**` and `media.json` can be written, and
+- **Server writes:** content, validated story paths and the media manifest can be written, and
   only with a session cookie plus the `X-GridCMS` header. A file changed since
   you opened it returns 409.
 - **GitLab mode** (`GRIDCMS_MODE=gitlab`) uses a confidential OAuth app and a

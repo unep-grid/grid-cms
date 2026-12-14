@@ -1,0 +1,127 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gridcms-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gridcms
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: gridcms
+  template:
+    metadata:
+      labels:
+        app: gridcms
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gridcms
+          image: ghcr.io/unep-grid/grid-cms:staging
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - { name: cms, containerPort: 8080 }
+            - { name: site, containerPort: 8081 }
+          env:
+            - { name: PUBLIC_URL, value: "https://cms.staging.unepgrid.ch" }
+            - { name: SITE_URL, value: "https://site.staging.unepgrid.ch" }
+            - { name: S3_ENDPOINT, value: "https://sos-ch-gva-2.exo.io" }
+            - { name: S3_REGION, value: ch-gva-2 }
+            - { name: S3_BUCKET, value: unepgrid-site }
+            - { name: S3_PREFIX, value: gridcms-staging/ }
+            - { name: REQUIRE_S3, value: "1" }
+            - name: STAGING_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: gridcms, key: STAGING_PASSWORD }
+            - name: S3_KEY
+              valueFrom:
+                secretKeyRef: { name: gridcms, key: S3_KEY }
+            - name: S3_SECRET
+              valueFrom:
+                secretKeyRef: { name: gridcms, key: S3_SECRET }
+          readinessProbe:
+            httpGet: { path: /readyz, port: cms }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /livez, port: cms }
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "2", memory: 1Gi }
+          volumeMounts:
+            - { name: data, mountPath: /app/.data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: gridcms-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gridcms
+spec:
+  selector: { app: gridcms }
+  ports:
+    - { name: cms, port: 8080, targetPort: cms }
+    - { name: site, port: 8081, targetPort: site }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gridcms
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 64m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "130"
+spec:
+  ingressClassName: internal
+  tls:
+    - secretName: gridcms-tls
+      hosts:
+        - cms.staging.unepgrid.ch
+        - site.staging.unepgrid.ch
+  rules:
+    - host: cms.staging.unepgrid.ch
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gridcms
+                port: { name: cms }
+    - host: site.staging.unepgrid.ch
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gridcms
+                port: { name: site }

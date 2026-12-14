@@ -1,4 +1,6 @@
 import "@fxi/projversor/story.css";
+import "./widgets.css";
+import { WIDGETS } from "./widgets/registry";
 import { mountStory, type StoryLabels } from "@fxi/projversor/story";
 import { resolveLocalizedText, type LocalizedText } from "@fxi/story";
 
@@ -29,6 +31,8 @@ export async function mount(section: HTMLElement): Promise<void> {
   try {
     const story = await mountStory(host, {
       source: new URL(src, location.href),
+      widgets: WIDGETS,
+      contentUrl: new URL("/", location.href),
       t: {
         locale,
         text: (value: LocalizedText) =>

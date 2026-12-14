@@ -514,9 +514,10 @@ export function createApp(deps: AppDeps) {
 }
 
 export function siteUrl(env: Env): string {
-  return env.mode === "mock"
-    ? `http://localhost:${env.sitePort}`
-    : (process.env.SITE_URL ?? "");
+  return (
+    env.siteUrl ||
+    (env.mode === "mock" ? `http://localhost:${env.sitePort}` : "")
+  );
 }
 
 /** Public media, proxied from the bucket (a CDN does this in production). */
