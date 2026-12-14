@@ -52,9 +52,15 @@ spec:
             - { name: S3_BUCKET, value: unepgrid-site }
             - { name: S3_PREFIX, value: gridcms-staging/ }
             - { name: REQUIRE_S3, value: "1" }
-            - name: STAGING_PASSWORD
+            - { name: GRIDCMS_MODE, value: github }
+            - { name: GITHUB_ORG, value: unep-grid }
+            - { name: GITHUB_TEAM, value: cms-editors }
+            - name: GITHUB_CLIENT_ID
               valueFrom:
-                secretKeyRef: { name: gridcms, key: STAGING_PASSWORD }
+                secretKeyRef: { name: gridcms, key: GITHUB_CLIENT_ID }
+            - name: GITHUB_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: { name: gridcms, key: GITHUB_CLIENT_SECRET }
             - name: S3_KEY
               valueFrom:
                 secretKeyRef: { name: gridcms, key: S3_KEY }

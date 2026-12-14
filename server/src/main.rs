@@ -1,5 +1,6 @@
 //! Staging backend. Only Axum listens on the pod network. The editor's
 //! Git, rendering and media operations stay together in a loopback worker.
+mod github;
 use axum::{
     Router,
     body::Body,
@@ -24,7 +25,7 @@ use tower_http::services::ServeDir;
 
 struct Backend {
     client: Client<HttpConnector, Body>,
-    authorization: String,
+    authorization: Option<String>,
     site: PathBuf,
 }
 
@@ -35,7 +36,11 @@ fn authorized(req: &Request, expected: &str) -> bool {
 }
 
 async fn editor(State(backend): State<Arc<Backend>>, req: Request) -> Response {
-    if !authorized(&req, &backend.authorization) {
+    if backend
+        .authorization
+        .as_deref()
+        .is_some_and(|value| !authorized(&req, value))
+    {
         return (
             StatusCode::UNAUTHORIZED,
             [(header::WWW_AUTHENTICATE, "Basic realm=\"GridCMS staging\"")],
@@ -127,26 +132,42 @@ fn origin(url: &str) -> Option<String> {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let password = env::var("STAGING_PASSWORD")?;
-    if password.trim().len() < 20 {
-        return Err("STAGING_PASSWORD requires at least 20 characters".into());
-    }
     let public = env::var("PUBLIC_URL")?;
     let site = env::var("SITE_URL")?;
     if origin(&public).is_none() || origin(&site).is_none() || origin(&public) == origin(&site) {
         return Err("PUBLIC_URL and SITE_URL must be distinct HTTPS origins (HTTP on localhost only), without trailing slash".into());
     }
+    let mode = env::var("GRIDCMS_MODE")?;
+    let secret = github::new_session_secret();
+    let (authorization, auth_routes) = match mode.as_str() {
+        "github" => (None, github::Github::from_env(&public, &secret)?.routes()),
+        "mock" => {
+            let password = env::var("STAGING_PASSWORD")?;
+            if password.trim().len() < 20 {
+                return Err("STAGING_PASSWORD requires at least 20 characters".into());
+            }
+            (
+                Some(format!(
+                    "Basic {}",
+                    STANDARD.encode(format!("gridcms:{password}"))
+                )),
+                Router::new(),
+            )
+        }
+        _ => return Err("GRIDCMS_MODE must be github or mock".into()),
+    };
     let data = PathBuf::from(env::var("DATA_DIR").unwrap_or_else(|_| ".data".into()));
     let backend = Arc::new(Backend {
         client: Client::builder(TokioExecutor::new()).build_http(),
-        authorization: format!("Basic {}", STANDARD.encode(format!("gridcms:{password}"))),
+        authorization,
         site: data.join("site-dist"),
     });
     let cms = Router::new()
         .route("/livez", get(|| async { StatusCode::OK }))
         .route("/readyz", get(ready))
         .fallback(editor)
-        .with_state(backend.clone());
+        .with_state(backend.clone())
+        .merge(auth_routes);
     let site = Router::new()
         .route("/media/{key}", get(media))
         .fallback_service(ServeDir::new(&backend.site))
@@ -158,7 +179,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .args(["--import", "tsx", "packages/server/src/main.ts"])
         .env_remove("STAGING_PASSWORD")
         .env("GRIDCMS_WORKER", "1")
-        .env("GRIDCMS_MODE", "mock")
+        .env_remove("GITHUB_CLIENT_SECRET")
+        .env("SESSION_SECRET", secret)
+        .env("GRIDCMS_MODE", mode)
         .env("PORT", "8787")
         .env("CMS_DIST", "packages/cms/dist")
         .kill_on_drop(true)

@@ -1,5 +1,5 @@
 FROM rust:1.92-alpine AS backend
-RUN apk add --no-cache musl-dev
+RUN apk add --no-cache musl-dev gcc
 WORKDIR /build
 COPY server/Cargo.* ./
 COPY server/src src

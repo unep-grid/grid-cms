@@ -1,9 +1,9 @@
 # gridcms
 
 A Git-based CMS for static sites. Every save is a commit, and sites build
-from Markdown with TSX templates. The team demo uses mock identities.
+from Markdown with TSX templates. Staging uses GitHub sign-in. Local development uses mock identities.
 [unep-grid/grid-cms](https://github.com/unep-grid/grid-cms) hosts the source.
-GitHub sign-in and team roles are planned.
+Membership in `unep-grid/cms-editors` grants editorial access on staging.
 
 | Package                                   | Role                                                        |
 | ----------------------------------------- | ----------------------------------------------------------- |
@@ -19,7 +19,7 @@ See the [staging guide](deploy/README.md) for Docker Compose, Kubernetes,
 Exoscale S3, the Playwright smoke test and rollback. The proposed editor and
 site hosts are `cms.staging.unepgrid.ch` and `site.staging.unepgrid.ch`.
 The deployment uses one pod, a persistent local Git repository and a private
-Node worker. The shared password is a temporary gate for internal testing.
+Node worker. See [GitHub App setup](deploy/README.md#github-app-for-staging) before deployment. The shared password applies only to local mock containers.
 
 ## Local development
 

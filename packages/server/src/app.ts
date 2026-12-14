@@ -106,82 +106,88 @@ export function createApp(deps: AppDeps) {
 
   // ---- Login -------------------------------------------------------------
 
-  const redirectUri = `${env.publicUrl}/auth/callback`;
+  if (env.mode !== "github") {
+    const redirectUri = `${env.publicUrl}/auth/callback`;
 
-  app.get("/auth/login", (c) => {
-    const state = randomBytes(16).toString("hex");
-    // Lax: the provider redirects back with a top-level cross-site GET.
-    setCookie(c, STATE_COOKIE, state, {
-      ...cookieBase,
-      sameSite: "Lax",
-      maxAge: 600,
+    app.get("/auth/login", (c) => {
+      const state = randomBytes(16).toString("hex");
+      // Lax: the provider redirects back with a top-level cross-site GET.
+      setCookie(c, STATE_COOKIE, state, {
+        ...cookieBase,
+        sameSite: "Lax",
+        maxAge: 600,
+      });
+      const params = new URLSearchParams({ state, redirect_uri: redirectUri });
+      if (env.mode === "mock") {
+        return c.redirect(`/mock-gitlab/authorize?${params}`);
+      }
+      params.set("client_id", env.gitlab.clientId);
+      params.set("response_type", "code");
+      params.set("scope", "read_user");
+      return c.redirect(`${env.gitlab.url}/oauth/authorize?${params}`);
     });
-    const params = new URLSearchParams({ state, redirect_uri: redirectUri });
-    if (env.mode === "mock") {
-      return c.redirect(`/mock-gitlab/authorize?${params}`);
-    }
-    params.set("client_id", env.gitlab.clientId);
-    params.set("response_type", "code");
-    params.set("scope", "read_user");
-    return c.redirect(`${env.gitlab.url}/oauth/authorize?${params}`);
-  });
 
-  if (env.mode === "mock") {
-    app.get("/mock-gitlab/authorize", (c) => {
-      const state = c.req.query("state") ?? "";
-      const buttons = MOCK_USERS.map(
-        (user) =>
-          `<a class="user" href="/auth/callback?code=${user.username}&amp;state=${encodeURIComponent(state)}"><strong>${user.name}</strong><span>@${user.username} · ${user.editor ? "member of editors" : "not in editors group"}</span></a>`,
-      ).join("");
-      return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mock GitLab – authorize</title>
+    if (env.mode === "mock") {
+      app.get("/mock-gitlab/authorize", (c) => {
+        const state = c.req.query("state") ?? "";
+        const buttons = MOCK_USERS.map(
+          (user) =>
+            `<a class="user" href="/auth/callback?code=${user.username}&amp;state=${encodeURIComponent(state)}"><strong>${user.name}</strong><span>@${user.username} · ${user.editor ? "member of editors" : "not in editors group"}</span></a>`,
+        ).join("");
+        return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mock GitLab – authorize</title>
 <style>body{font:15px system-ui;background:#f4f4f5;color:#18181b;display:grid;place-items:center;min-height:100vh;margin:0}main{background:#fff;border:1px solid #e4e4e7;border-radius:12px;padding:28px;max-width:380px;width:calc(100% - 32px)}h1{font-size:18px;margin:0 0 4px}p{color:#71717a;margin:0 0 18px}.user{display:block;border:1px solid #e4e4e7;border-radius:8px;padding:10px 12px;margin-top:8px;color:inherit;text-decoration:none}.user:hover{border-color:#fc6d26}.user span{display:block;color:#71717a;font-size:13px}.tag{display:inline-block;background:#fc6d26;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px;margin-bottom:12px}</style>
 <main><span class="tag">MOCK GitLab</span><h1>Authorize gridcms</h1><p>Pick an account. In production this is your GitLab login page.</p>${buttons}</main>`);
+      });
+    }
+
+    app.get("/auth/callback", async (c) => {
+      const expected = getCookie(c, STATE_COOKIE);
+      deleteCookie(c, STATE_COOKIE, { path: "/" });
+      const state = c.req.query("state");
+      const code = c.req.query("code");
+      if (!expected || !state || state !== expected || !code) {
+        return c.redirect("/login?error=state");
+      }
+      let user: User | undefined;
+      if (env.mode === "mock") {
+        const found = MOCK_USERS.find(
+          (candidate) => candidate.username === code,
+        );
+        if (found?.editor) {
+          user = {
+            username: found.username,
+            name: found.name,
+            email: found.email,
+          };
+        }
+      } else {
+        user = await gitlabLogin(env.gitlab, code, redirectUri).catch(
+          () => undefined,
+        );
+      }
+      if (!user) {
+        return c.redirect("/login?error=forbidden");
+      }
+      const session: Session = {
+        user: {
+          ...user,
+          name: clean(user.name, 80),
+          email: clean(user.email, 120),
+        },
+        exp: Date.now() + SESSION_TTL_MS,
+      };
+      setCookie(c, SESSION_COOKIE, await sealer.seal(session), {
+        ...cookieBase,
+        sameSite: "Strict",
+        maxAge: SESSION_TTL_MS / 1000,
+      });
+      return c.redirect("/");
     });
   }
-
-  app.get("/auth/callback", async (c) => {
-    const expected = getCookie(c, STATE_COOKIE);
-    deleteCookie(c, STATE_COOKIE, { path: "/" });
-    const state = c.req.query("state");
-    const code = c.req.query("code");
-    if (!expected || !state || state !== expected || !code) {
-      return c.redirect("/login?error=state");
-    }
-    let user: User | undefined;
-    if (env.mode === "mock") {
-      const found = MOCK_USERS.find((candidate) => candidate.username === code);
-      if (found?.editor) {
-        user = {
-          username: found.username,
-          name: found.name,
-          email: found.email,
-        };
-      }
-    } else {
-      user = await gitlabLogin(env.gitlab, code, redirectUri).catch(
-        () => undefined,
-      );
-    }
-    if (!user) {
-      return c.redirect("/login?error=forbidden");
-    }
-    const session: Session = {
-      user: {
-        ...user,
-        name: clean(user.name, 80),
-        email: clean(user.email, 120),
-      },
-      exp: Date.now() + SESSION_TTL_MS,
-    };
-    setCookie(c, SESSION_COOKIE, await sealer.seal(session), {
-      ...cookieBase,
-      sameSite: "Strict",
-      maxAge: SESSION_TTL_MS / 1000,
-    });
-    return c.redirect("/");
-  });
-
   app.post("/auth/logout", (c) => {
+    if (c.req.header(WRITE_HEADER) !== "1") {
+      return c.json({ error: "missing X-GridCMS header" }, 403);
+    }
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
     return c.json({ ok: true });
   });
@@ -191,7 +197,7 @@ export function createApp(deps: AppDeps) {
   app.use("/api/*", async (c, next) => {
     const session = await sealer.unseal<Session>(getCookie(c, SESSION_COOKIE));
     if (!session || session.exp < Date.now()) {
-      return c.json({ error: "unauthenticated" }, 401);
+      return c.json({ error: "unauthenticated", mode: env.mode }, 401);
     }
     // CSRF: a cross-site form cannot set a custom header.
     if (c.req.method !== "GET" && c.req.header(WRITE_HEADER) !== "1") {
@@ -516,7 +522,7 @@ export function createApp(deps: AppDeps) {
 export function siteUrl(env: Env): string {
   return (
     env.siteUrl ||
-    (env.mode === "mock" ? `http://localhost:${env.sitePort}` : "")
+    (env.mode !== "gitlab" ? `http://localhost:${env.sitePort}` : "")
   );
 }
 

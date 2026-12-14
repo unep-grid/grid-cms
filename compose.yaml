@@ -5,9 +5,14 @@ services:
     environment:
       PUBLIC_URL: http://localhost:8080
       SITE_URL: http://localhost:8081
-      STAGING_PASSWORD: ${STAGING_PASSWORD:?Set STAGING_PASSWORD in .env.staging}
+      GRIDCMS_MODE: ${GRIDCMS_MODE:-mock}
+      STAGING_PASSWORD: ${STAGING_PASSWORD:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_ORG: unep-grid
+      GITHUB_TEAM: ${GITHUB_TEAM:-cms-editors}
       S3_BUCKET: ${S3_BUCKET:-unepgrid-site}
-      S3_PREFIX: ${S3_PREFIX:-gridcms-staging/}
+      S3_PREFIX: ${S3_PREFIX:-gridcms-local/}
       S3_KEY: ${S3_KEY:-}
       S3_SECRET: ${S3_SECRET:-}
     ports:

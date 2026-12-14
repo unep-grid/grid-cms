@@ -421,3 +421,60 @@ describe("site settings", () => {
     expect(isWritable("content/other.json")).toBe(false);
   });
 });
+
+describe("GitHub worker", () => {
+  it("requires the Rust backend and accepts only its session", async () => {
+    expect(() => readEnv({ GRIDCMS_MODE: "github" })).toThrow(/Rust/);
+    const env = readEnv({
+      GRIDCMS_MODE: "github",
+      GRIDCMS_WORKER: "1",
+      SESSION_SECRET: "test-worker",
+      PUBLIC_URL: "https://cms.example.org",
+    });
+    const codec = await sealer(env.sessionSecret);
+    const app = createApp({ env, repo, store: memoryStore(), sealer: codec });
+    for (const path of [
+      "/mock-gitlab/authorize",
+      "/auth/login",
+      "/auth/callback?code=amartin",
+    ]) {
+      expect((await app.request(path)).status).toBe(404);
+    }
+    const me = await app.request("/api/me");
+    expect(me.status).toBe(401);
+    expect(await me.json()).toEqual({
+      error: "unauthenticated",
+      mode: "github",
+    });
+    const payload = { user: author, exp: Date.now() + 60000 };
+    for (const token of [
+      await (await sealer("old-mock")).seal(payload),
+      await codec.seal({ ...payload, exp: Date.now() - 1000 }),
+    ]) {
+      expect(
+        (
+          await app.request("/api/me", {
+            headers: { cookie: "gridcms_session=" + token },
+          })
+        ).status,
+      ).toBe(401);
+    }
+    const cookie = "gridcms_session=" + (await codec.seal(payload));
+    expect((await app.request("/api/me", { headers: { cookie } })).status).toBe(
+      200,
+    );
+    expect(
+      (
+        await app.request("/api/commit", {
+          method: "POST",
+          headers: { cookie },
+        })
+      ).status,
+    ).toBe(403);
+    const logout = await app.request("/auth/logout", {
+      method: "POST",
+      headers: { cookie, "X-GridCMS": "1" },
+    });
+    expect(logout.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+});

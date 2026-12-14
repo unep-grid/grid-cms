@@ -1,16 +1,40 @@
 # GridCMS staging
 
-The staging image runs one Rust/Axum backend and one private Node worker in
-the same container. Axum checks HTTP Basic credentials on port 8080, forwards
-the editor and API to the worker on loopback, and serves the built site and
-media on port 8081. Node handles mock identities, session cookies, Git commits,
-story validation, image processing, S3 and the TypeScript build.
+The staging pod runs a Rust/Axum backend and a private Node worker. On
+port 8080, Axum handles GitHub sign-in and forwards the CMS and API to the
+worker over loopback. Node validates sessions and handles Git, the build
+and S3. Port 8081 serves published content, the story preview shell and
+uploaded media **without sign-in**. Keep both hosts on an internal ingress.
 
-The CMS password protects **all editor routes** except the two probes.
-The site port serves published content, the story preview shell and uploaded
-media **without a password**. Use internal DNS and an internal ingress for
-both hosts. Anyone with the CMS password can pick either mock editor and
-publish. Use sample data only. GitHub team permissions are future work.
+## GitHub App for staging
+
+1. An organization owner can [open the prefilled registration form](https://github.com/organizations/unep-grid/settings/apps/new?name=UNEP-GRID%20CMS%20Staging&url=https%3A%2F%2Fcms.staging.unepgrid.ch&callback_urls%5B%5D=https%3A%2F%2Fcms.staging.unepgrid.ch%2Fauth%2Fcallback&members=read&public=false&webhook_active=false).
+   Verify the owner is `unep-grid`, visibility is private, webhooks are off,
+   and the only requested organization permission is **Members — Read-only**.
+   No repository content permission is needed. Set the callback to
+   `https://cms.staging.unepgrid.ch/auth/callback`. If the host changes,
+   update the callback and `PUBLIC_URL` together.
+2. Register and install the app on `unep-grid`. If GitHub asks for a
+   repository selection, limit it to `grid-cms`. Generate a client secret.
+   Store the **Client ID** and **Client secret** in the cluster secret manager
+   as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. The app ID, private key
+   and personal access tokens are not needed.
+3. Manage editors in [cms-editors](https://github.com/orgs/unep-grid/teams/cms-editors).
+   The Deployment sets `GRIDCMS_MODE=github`, `GITHUB_ORG=unep-grid` and
+   `GITHUB_TEAM=cms-editors`. An active membership grants full editorial
+   access, including publishing. GitHub repository write access alone
+   does not qualify. All edits go to the local Git repository on the PVC.
+4. After deployment, test sign-in with a member and a non-member. A missing
+   team or inaccessible membership denies login. Check the app installation,
+   accepted permissions and team slug if a member cannot sign in.
+
+The [GitHub App web flow](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)
+uses state and PKCE. Rust fetches the identity and checks
+[team membership](https://docs.github.com/en/rest/teams/members#get-team-membership-for-a-user)
+at login, then drops the GitHub token. The encrypted HttpOnly session
+expires after one hour. Removed members may retain access until expiry.
+Restarting the pod invalidates all sessions immediately. Have editors save
+drafts first. Keep callback query strings out of ingress logs.
 
 ## Run locally
 
@@ -30,6 +54,12 @@ unless both S3 variables are configured. Keep the local S3 prefix separate
 from the cluster if using the same bucket. Use `docker compose --env-file
 .env.staging down` to stop without deleting the volume.
 
+For local GitHub testing use a separate app with callback
+`http://localhost:8080/auth/callback`, set `GRIDCMS_MODE=github` and both
+GitHub client variables in `.env.staging`. Mock mode is the Compose default.
+Only mock mode uses the shared password. The image requires an explicit
+mode and exits on missing credentials.
+
 ## Verify a candidate
 
 ```sh
@@ -43,9 +73,10 @@ npm run smoke
 kubectl kustomize deploy/kubernetes
 ```
 
-Stop Compose first. The smoke test runs a fresh container on loopback ports
-8080 and 8081 with a temporary Git repository and in-memory media, then stops
-it. No S3 credentials are passed.
+Stop Compose first. The smoke test runs disposable containers for both modes
+on loopback ports 8080 and 8081. It checks the GitHub redirect and rejected
+state without contacting GitHub. Rust tests use a loopback provider and
+the real Node session decoder. A live GitHub login still requires the app.
 
 ## Deploy to Kubernetes
 
@@ -64,12 +95,10 @@ it. No S3 credentials are passed.
 3. Provide a default storage class supporting ReadWriteOnce and fsGroup 1000.
    The single replica uses Recreate to avoid two Git writers. Budget a short
    interruption during upgrades. Back up the PVC before replacing it.
-4. Provision a Secret named `gridcms` in the target namespace with the three
-   keys in [.env.staging.example](../.env.staging.example). Generate a random
-   shared password of at least 20 characters. Supply a scoped S3 key and secret
-   through the team's secret manager. For manual creation, use a private
-   file containing only these three variables. Never use the development
-   `.env` as a Kubernetes secret.
+4. Provision a Secret named `gridcms` with the four keys in
+   [secret.env.example](secret.env.example). Use the GitHub App credentials
+   and a scoped S3 key pair. For manual creation keep a private file outside
+   the checkout. Never use the local development or Compose environment file.
 5. Select the intended cluster and namespace. Prefer the immutable commit
    tag in `kustomization.yaml` instead of the rolling `staging` tag. Example
    for an existing namespace and first-time Secret creation follows.
@@ -77,7 +106,7 @@ it. No S3 credentials are passed.
 ```sh
 kubectl config current-context
 namespace=gridcms-staging
-kubectl -n "$namespace" create secret generic gridcms --from-env-file=.env.staging
+kubectl -n "$namespace" create secret generic gridcms --from-env-file="$HOME/.config/gridcms/staging.env"
 kubectl -n "$namespace" apply -k deploy/kubernetes
 kubectl -n "$namespace" rollout status deployment/gridcms
 curl -fsS https://cms.staging.unepgrid.ch/readyz
@@ -92,7 +121,7 @@ and the media objects untouched.
 ## Persistence and reset
 
 - The first start seeds `/app/.data/repo` from `examples/site`. The PVC holds
-  this local Git repository, the generated site and the demo session key.
+  this local Git repository and the generated site.
   Later starts reuse the repository, including the seeded templates and
   public files. An image upgrade updates the editor and island bundles.
   For template or CSS updates, migrate the tracked files in the demo repo

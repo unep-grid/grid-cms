@@ -23,13 +23,13 @@ if (
   );
 }
 const repo =
-  env.mode === "mock"
+  env.mode !== "gitlab"
     ? await localRepo(join(env.dataDir, "repo"), env.seedDir)
     : gitlabRepo(env.gitlab);
 const store = env.s3.key ? s3Store(env.s3) : memoryStore();
 const outDir = join(env.dataDir, "site-dist");
 const builder =
-  env.mode === "mock"
+  env.mode !== "gitlab"
     ? siteBuilder({
         workdir: repo.workdir,
         head: repo.head,

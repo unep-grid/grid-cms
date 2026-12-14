@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { AppShell } from "./components/AppShell";
-import { api, setUnauthenticatedHandler, type User } from "./lib/api";
+import { ApiError, api, setUnauthenticatedHandler, type User } from "./lib/api";
 import { match, navigate, useLocation } from "./lib/router";
 import { RepoProvider, useTheme } from "./lib/store";
 import { ContentList } from "./pages/ContentList";
@@ -18,15 +18,23 @@ type Auth =
 
 export function App() {
   const [auth, setAuth] = useState<Auth>({ state: "loading" });
+  const [mode, setMode] = useState<string>();
   const location = useLocation();
   const { dark } = useTheme();
 
   useEffect(() => {
     setUnauthenticatedHandler(() => setAuth({ state: "out" }));
     api.me().then(
-      ({ user, mode, storyLayouts }) =>
-        setAuth({ state: "in", user, mode, storyLayouts: storyLayouts ?? [] }),
-      () => setAuth({ state: "out" }),
+      ({ user, mode, storyLayouts }) => {
+        setMode(mode);
+        setAuth({ state: "in", user, mode, storyLayouts: storyLayouts ?? [] });
+      },
+      (error) => {
+        if (error instanceof ApiError) {
+          setMode(error.body.mode);
+        }
+        setAuth({ state: "out" });
+      },
     );
   }, []);
 
@@ -53,7 +61,7 @@ export function App() {
   if (auth.state === "out") {
     return (
       <>
-        <Login error={location.searchParams.get("error")} />
+        <Login mode={mode} error={location.searchParams.get("error")} />
         {toaster}
       </>
     );

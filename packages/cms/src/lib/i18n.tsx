@@ -15,8 +15,13 @@ const en = {
   "login.title": "Sign in",
   "login.subtitle": "Access the editorial workspace",
   "login.sso": "Continue with GitLab",
+  "login.github": "Continue with GitHub",
+  "login.github.note":
+    "Sign in with a member account of the GitHub editors team.",
+  "login.error.unavailable":
+    "Could not verify GitHub access. Please try again.",
   "login.note": "Your GitLab account must belong to the editors group.",
-  "login.error.forbidden": "This GitLab account is not in the editors group.",
+  "login.error.forbidden": "This account does not have editor access.",
   "login.error.state": "The sign-in link expired. Please try again.",
   "login.mock": "Demo mode: a mock GitLab lets you pick a test account.",
   "common.search": "Search…",
@@ -200,9 +205,13 @@ const fr: Record<MessageKey, string> = {
   "login.title": "Connexion",
   "login.subtitle": "Accéder à l'espace éditorial",
   "login.sso": "Continuer avec GitLab",
+  "login.github": "Continuer avec GitHub",
+  "login.github.note":
+    "Votre compte GitHub doit faire partie de l’équipe de rédaction.",
+  "login.error.unavailable":
+    "Impossible de vérifier les droits GitHub. Veuillez réessayer.",
   "login.note": "Votre compte GitLab doit appartenir au groupe des éditeurs.",
-  "login.error.forbidden":
-    "Ce compte GitLab n'est pas dans le groupe des éditeurs.",
+  "login.error.forbidden": "Ce compte ne dispose pas des droits de rédaction.",
   "login.error.state": "Le lien de connexion a expiré. Veuillez réessayer.",
   "login.mock":
     "Mode démo : un GitLab fictif permet de choisir un compte de test.",

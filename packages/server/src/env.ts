@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 export interface Env {
-  mode: "mock" | "gitlab";
+  mode: "mock" | "gitlab" | "github";
   port: number;
   sitePort: number;
   siteUrl?: string;
@@ -62,8 +62,16 @@ function demoSecret(dataDir: string): string {
 export function readEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const get = (name: string, fallback = "") => source[name] ?? fallback;
   const mode = get("GRIDCMS_MODE", "mock");
-  if (mode !== "mock" && mode !== "gitlab") {
-    throw new Error(`GRIDCMS_MODE must be mock or gitlab, got "${mode}"`);
+  if (mode !== "mock" && mode !== "gitlab" && mode !== "github") {
+    throw new Error(
+      `GRIDCMS_MODE must be mock, github or gitlab, got "${mode}"`,
+    );
+  }
+  if (
+    mode === "github" &&
+    (source.GRIDCMS_WORKER !== "1" || !source.SESSION_SECRET)
+  ) {
+    throw new Error("GitHub mode requires the Rust backend");
   }
   const dataDir = resolve(get("DATA_DIR", resolve(root, ".data")));
   let sessionSecret = get("SESSION_SECRET");

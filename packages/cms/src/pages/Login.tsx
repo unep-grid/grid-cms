@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { LogIn, Moon, Sun } from "lucide-react";
 import { LogoMark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { UI_LOCALES, useI18n, type MessageKey } from "@/lib/i18n";
@@ -49,7 +49,13 @@ function Contours() {
   );
 }
 
-export function Login({ error }: { error: string | null }) {
+export function Login({
+  error,
+  mode,
+}: {
+  error: string | null;
+  mode?: string;
+}) {
   const { t, locale, setLocale } = useI18n();
   const { dark, toggle } = useTheme();
   const errorKey = error ? (`login.error.${error}` as MessageKey) : undefined;
@@ -103,14 +109,18 @@ export function Login({ error }: { error: string | null }) {
         )}
         <Button asChild size="lg" className="mt-6 w-full">
           <a href="/auth/login">
-            <GitLabMark />
-            {t("login.sso")}
+            {mode === "github" ? <LogIn /> : <GitLabMark />}
+            {t(mode === "github" ? "login.github" : "login.sso")}
           </a>
         </Button>
-        <p className="mt-4 text-xs text-muted-foreground">{t("login.note")}</p>
-        <p className="mt-6 border-t pt-4 text-[11px] text-muted-foreground">
-          {t("login.mock")}
+        <p className="mt-4 text-xs text-muted-foreground">
+          {t(mode === "github" ? "login.github.note" : "login.note")}
         </p>
+        {mode === "mock" && (
+          <p className="mt-6 border-t pt-4 text-[11px] text-muted-foreground">
+            {t("login.mock")}
+          </p>
+        )}
       </main>
     </div>
   );

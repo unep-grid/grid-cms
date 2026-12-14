@@ -57,7 +57,7 @@ export interface Status {
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    readonly body: { error?: string; paths?: string[] },
+    readonly body: { mode?: string; error?: string; paths?: string[] },
   ) {
     super(body.error ?? `HTTP ${status}`);
   }
