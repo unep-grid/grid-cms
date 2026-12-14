@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="750" viewBox="0 0 1080 750" role="img" aria-labelledby="title desc">
+  <title id="title">GRID staging with the GitHub website overlay</title>
+  <desc id="desc">The private grid-website workflow builds a tested image from a pinned grid-cms revision and the website design. DevOps deploys it to Kubernetes. Editors sign in with GitHub. The writer app commits each save to grid-website on main. The worker renders published pages from Git. Exoscale S3 holds the media files.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #142b43; }
+    .heading { font-size: 28px; font-weight: 700; }
+    .label { font-size: 16px; font-weight: 700; letter-spacing: 1.4px; }
+    .name { font-size: 32px; font-weight: 700; }
+    .node { font-size: 23px; font-weight: 700; }
+    .body { font-size: 20px; fill: #334e65; }
+    .small { font-size: 18px; fill: #40576c; }
+    .action { font-size: 18px; font-weight: 600; }
+    .blue { fill: #2153b3; }
+    .green { fill: #006c5b; }
+    .white { fill: #ffffff; }
+    .ice { fill: #cce1f5; }
+    .icon { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+  <rect width="1080" height="750" rx="18" fill="#f5f8fc"/>
+
+  <!-- Build inputs -->
+  <text class="heading" x="36" y="52">Build and deploy</text>
+  <text class="label" text-anchor="end" x="1044" y="50" fill="#40576c">GRID  /  GITHUB STAGING</text>
+  <rect x="36" y="78" width="490" height="168" rx="15" fill="#e8f0ff" stroke="#b1c9fb" stroke-width="2"/>
+  <g class="icon" stroke="#2153b3" transform="translate(61 103)">
+    <path d="M10 6 0 16l10 10M27 6l10 10-10 10M22 1l-7 30"/>
+  </g>
+  <text class="name blue" x="114" y="130">grid-cms</text>
+  <text class="label blue" x="500" y="125" text-anchor="end">PUBLIC</text>
+  <text class="body" x="62" y="172">React editor, Rust API and Node worker</text>
+  <text class="body" x="62" y="205">Static renderer and deployment manifests</text>
+
+  <rect x="554" y="78" width="490" height="168" rx="15" fill="#e0f6ee" stroke="#96d8c2" stroke-width="2"/>
+  <g class="icon" stroke="#006c5b" transform="translate(580 103)">
+    <rect x="0" y="1" width="35" height="29" rx="4"/>
+    <path d="M0 10h35M12 10v20"/>
+  </g>
+  <text class="name green" x="632" y="130">grid-website</text>
+  <text class="label green" x="1018" y="125" text-anchor="end">PRIVATE</text>
+  <text class="body" x="580" y="172">Templates, styles, islands and configuration</text>
+  <text class="body" x="580" y="205">Articles, pages, stories and media metadata</text>
+
+  <!-- Only the design enters the image. Content is read at runtime. -->
+  <g fill="#2153b3">
+    <path d="M99 247h3v45h7l-8.5 12-8.5-12h7z"/>
+    <text class="action blue" x="120" y="281">Pinned CMS revision</text>
+  </g>
+  <g fill="#006c5b">
+    <path d="M617 247h3v45h7l-8.5 12-8.5-12h7z"/>
+    <text class="action green" x="638" y="281">Website design</text>
+  </g>
+  <rect x="36" y="308" width="1008" height="108" rx="15" fill="#142e48"/>
+  <g class="icon" stroke="#a6cbff" transform="translate(65 341)">
+    <path d="m20 0 19 10v22L20 43 1 32V10ZM1 10l19 11 19-11M20 21v22M11 5l19 11"/>
+  </g>
+  <text class="node white" x="125" y="354">Website CI builds a private image</text>
+  <text class="small ice" x="125" y="384">ghcr.io/unep-grid/grid-website</text>
+  <text class="action white" text-anchor="middle" x="610" y="353">DevOps deploys</text>
+  <path class="icon" stroke="#b6d2ea" d="M520 374h180m-10-9 10 9-10 9"/>
+  <text class="node white" x="746" y="354">Kubernetes pod</text>
+  <text class="small ice" x="746" y="384">CMS and static site</text>
+
+  <!-- Runtime -->
+  <text class="heading" x="36" y="475">Edit and publish</text>
+  <text class="small" text-anchor="end" x="1044" y="473">Content changes need no new image.</text>
+  <rect x="36" y="500" width="258" height="132" rx="14" fill="white" stroke="#b1c9fb" stroke-width="2"/>
+  <rect x="394" y="500" width="292" height="132" rx="14" fill="white" stroke="#96d8c2" stroke-width="2"/>
+  <rect x="786" y="500" width="258" height="132" rx="14" fill="white" stroke="#b8cada" stroke-width="2"/>
+  <g text-anchor="middle">
+    <text class="node blue" x="165" y="541">CMS editor</text>
+    <text class="body" x="165" y="576">GitHub sign-in</text>
+    <text class="small" x="165" y="604">cms-editors team</text>
+    <text class="action" x="344" y="555">Save</text>
+    <text class="node green" x="540" y="541">grid-website</text>
+    <text class="body" x="540" y="576">One commit on main</text>
+    <text class="small" x="540" y="604">via the writer app</text>
+    <text class="action" x="736" y="555">Render</text>
+    <text class="node" x="915" y="541">Staging site</text>
+    <text class="body" x="915" y="576">Published pages</text>
+    <text class="small" x="915" y="604">English and French</text>
+  </g>
+  <path class="icon" stroke="#40576c" d="M304 573h78m-10-9 10 9-10 9M696 573h78m-10-9 10 9-10 9"/>
+  <path d="M36 662h1008" stroke="#cedae6" stroke-width="2"/>
+  <g class="icon" transform="translate(40 687)" stroke="#40576c">
+    <ellipse cx="16" cy="6" rx="16" ry="6"/>
+    <path d="M0 6v22c0 8 32 8 32 0V6M0 17c0 8 32 8 32 0"/>
+  </g>
+  <text class="body" x="92" y="712"><tspan font-weight="700">Exoscale S3</tspan> stores media files. <tspan font-weight="700">media.json</tspan> tracks their metadata in grid-website.</text>
+</svg>

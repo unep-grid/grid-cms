@@ -5,23 +5,35 @@ from Markdown with TSX templates. Staging uses GitHub sign-in. Local development
 [unep-grid/grid-cms](https://github.com/unep-grid/grid-cms) hosts the source.
 Membership in `unep-grid/cms-editors` grants editorial access on staging.
 
+## How the two repositories work together
+
+![The website CI combines a pinned grid-cms revision and the grid-website design. DevOps deploys the image to Kubernetes. Each save commits to grid-website and the worker renders published pages. Media files live in S3.](docs/architecture.svg)
+
+With the [GitHub website overlay](deploy/github-site/README.md), the private
+[grid-website repository](https://github.com/unep-grid/grid-website) owns
+the design and editorial content. Its CI builds a new image when the design
+or pinned CMS version changes. The running worker reads content directly
+from GitHub and rebuilds the site after each save. Drafts stay in Git.
+
+## Packages
+
 | Package                                   | Role                                                        |
 | ----------------------------------------- | ----------------------------------------------------------- |
 | `server/`                                 | Rust/Axum staging backend, access control and site delivery |
 | `packages/static` (`@fxi/gridstatic`)     | Renderer shared by CI and the editor's live preview         |
 | `packages/server` (`@fxi/gridcms-server`) | Thin stateless server: GitLab login, commit proxy, S3 media |
 | `packages/cms` (`@fxi/gridcms`)           | Editor app: React, shadcn-style UI, Tiptap Markdown editor  |
-| `examples/site`                           | Example site, a stand-in for `unepgrid.static`              |
+| `examples/site`                           | Sample design and seed content for the local demo           |
 
 ## Team demo on Kubernetes
 
 See the [staging guide](deploy/README.md) for Docker Compose, Kubernetes,
 Exoscale S3, the Playwright smoke test and rollback. The proposed editor and
 site hosts are `cms.staging.unepgrid.ch` and `site.staging.unepgrid.ch`.
-The deployment uses one pod, a persistent local Git repository and a private
-Node worker. See [GitHub App setup](deploy/README.md#github-app-for-staging) before deployment. The shared password applies only to local mock containers.
-
-The [private website overlay](deploy/github-site/README.md) enables GitHub-backed content and an ephemeral build directory. It is opt-in. The base manifests continue to use local Git.
+The base manifests use one pod with a private Node worker and a persistent
+local Git repository. The optional GitHub overlay shown above uses an
+ephemeral build directory. See [GitHub App setup](deploy/README.md#github-app-for-staging)
+before deployment. The shared password applies only to local mock containers.
 
 ## Local development
 
