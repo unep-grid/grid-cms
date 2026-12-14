@@ -5,6 +5,7 @@ const cms = "http://localhost:8080";
 const site = "http://localhost:8081";
 const url = cms + "/content/news/el-nino-2025";
 const browser = await chromium.launch({
+  channel: process.env.PLAYWRIGHT_CHANNEL,
   args: ["--enable-unsafe-swiftshader"],
 });
 const errors = [];

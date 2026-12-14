@@ -25,9 +25,11 @@ jobs:
       - run: cargo fmt --manifest-path server/Cargo.toml --check
       - run: cargo test --locked --manifest-path server/Cargo.toml
       - run: kubectl kustomize deploy/kubernetes > /dev/null
-      - run: npx playwright install --with-deps chromium
+      - run: google-chrome --version
       - run: docker build -t gridcms:local .
       - run: npm run smoke
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
       - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: docker save gridcms:local | gzip > /tmp/gridcms.tar.gz
       - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

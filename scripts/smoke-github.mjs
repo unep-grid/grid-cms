@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const cms = "http://localhost:8080";
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  channel: process.env.PLAYWRIGHT_CHANNEL,
+});
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
