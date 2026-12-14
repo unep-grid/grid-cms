@@ -25,6 +25,8 @@ jobs:
       - run: cargo fmt --manifest-path server/Cargo.toml --check
       - run: cargo test --locked --manifest-path server/Cargo.toml
       - run: kubectl kustomize deploy/kubernetes > /dev/null
+      - run: kubectl kustomize deploy/github-site > /dev/null
+
       - run: google-chrome --version
       - run: docker build -t gridcms:local .
       - run: npm run smoke

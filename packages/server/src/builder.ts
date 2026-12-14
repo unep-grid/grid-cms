@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { tsImport } from "tsx/esm/api";
-import type { BuildIssue, SiteConfig } from "@fxi/gridstatic";
+import type { BuildIssue, ContentSource, SiteConfig } from "@fxi/gridstatic";
 import { buildToDisk } from "@fxi/gridstatic/node";
 
 export interface BuildStatus {
@@ -22,6 +22,7 @@ export interface BuildStatus {
 export function siteBuilder(options: {
   workdir: () => Promise<string>;
   head: () => Promise<string>;
+  source?: (commit: string) => Promise<ContentSource>;
   outDir: string;
   /** Extra folders copied into the build, e.g. island scripts. */
   publicDirs?: string[];
@@ -43,17 +44,18 @@ export function siteBuilder(options: {
   };
 
   const runOnce = async () => {
-    const root = await options.workdir();
-    const commit = await options.head();
     status = {
-      ...status,
       state: "building",
-      commit,
       startedAt: new Date().toISOString(),
+      issues: [],
     };
     try {
+      const root = await options.workdir();
+      const commit = await options.head();
+      status.commit = commit;
       const result = await buildToDisk(await loadConfig(root), {
         root,
+        source: await options.source?.(commit),
         outDir: options.outDir,
         publicDirs: options.publicDirs,
       });

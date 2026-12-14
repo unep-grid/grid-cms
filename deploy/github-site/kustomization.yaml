@@ -1,0 +1,18 @@
+# Opt in only after seeding the private repository and installing its app.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../kubernetes
+patches:
+  - path: website.yaml
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: gridcms-data
+# Set the exact private image tag built with the reviewed website design.
+images:
+  - name: ghcr.io/unep-grid/grid-cms
+    newName: ghcr.io/unep-grid/grid-website
+    newTag: replace-with-tested-tag

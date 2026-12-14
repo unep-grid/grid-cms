@@ -220,7 +220,8 @@ export function createApp(deps: AppDeps) {
     if (!/^(content|stories)(\/[a-z0-9-]+)?$/.test(dir)) {
       return c.json({ error: "dir must be under content/ or stories/" }, 400);
     }
-    return c.json({ head: await repo.head(), files: await repo.files(dir) });
+    const head = await repo.head();
+    return c.json({ head, files: await repo.files(dir, head) });
   });
 
   app.get("/api/file", async (c) => {

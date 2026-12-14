@@ -40,7 +40,7 @@ export class ConflictError extends Error {
 export interface Repo {
   head(): Promise<string>;
   /** Files under `dir`, with content and last commit. */
-  files(dir: string): Promise<RepoFile[]>;
+  files(dir: string, revision?: string): Promise<RepoFile[]>;
   read(path: string): Promise<RepoFile | undefined>;
   commit(request: CommitRequest): Promise<CommitInfo>;
   history(path: string, limit?: number): Promise<CommitInfo[]>;

@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { createApp, mediaRoutes, siteUrl } from "./app.ts";
 import { siteBuilder } from "./builder.ts";
 import { readEnv } from "./env.ts";
+import { githubRepo, websiteClient, websiteConfig } from "./github.ts";
 import { gitlabRepo } from "./gitlab.ts";
 import { memoryStore, s3Store } from "./media.ts";
 import { localRepo } from "./repo.ts";
@@ -22,16 +23,21 @@ if (
     "Staging requires S3 credentials and a dedicated prefix ending in /",
   );
 }
+const website = websiteConfig(process.env);
+const remote =
+  website && githubRepo(website.branch, env.seedDir, websiteClient(website));
 const repo =
-  env.mode !== "gitlab"
+  remote ??
+  (env.mode !== "gitlab"
     ? await localRepo(join(env.dataDir, "repo"), env.seedDir)
-    : gitlabRepo(env.gitlab);
+    : gitlabRepo(env.gitlab));
 const store = env.s3.key ? s3Store(env.s3) : memoryStore();
 const outDir = join(env.dataDir, "site-dist");
 const builder =
   env.mode !== "gitlab"
     ? siteBuilder({
         workdir: repo.workdir,
+        source: remote?.source,
         head: repo.head,
         outDir,
         publicDirs: [env.islandsDir],
@@ -80,3 +86,22 @@ if (builder && !worker) {
   });
 }
 void builder?.trigger();
+if (remote && builder) {
+  // Pick up commits made outside the CMS and retry transient build failures.
+  setInterval(async () => {
+    const status = builder.status();
+    if (status.state === "building") {
+      return;
+    }
+    try {
+      if (
+        status.state === "failed" ||
+        (await remote.head()) !== status.commit
+      ) {
+        await builder.trigger();
+      }
+    } catch {
+      console.warn("Could not refresh GitHub site revision");
+    }
+  }, 60_000).unref();
+}

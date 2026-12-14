@@ -21,6 +21,8 @@ site hosts are `cms.staging.unepgrid.ch` and `site.staging.unepgrid.ch`.
 The deployment uses one pod, a persistent local Git repository and a private
 Node worker. See [GitHub App setup](deploy/README.md#github-app-for-staging) before deployment. The shared password applies only to local mock containers.
 
+The [private website overlay](deploy/github-site/README.md) enables GitHub-backed content and an ephemeral build directory. It is opt-in. The base manifests continue to use local Git.
+
 ## Local development
 
 ```bash

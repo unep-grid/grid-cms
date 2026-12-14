@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gridcms
+spec:
+  template:
+    spec:
+      containers:
+        - name: gridcms
+          env:
+            - { name: GITHUB_SITE_REPOSITORY, value: unep-grid/grid-website }
+            - { name: GITHUB_SITE_BRANCH, value: main }
+            - { name: GITHUB_SITE_KEY_FILE, value: /run/grid-website/app.pem }
+            - name: GITHUB_SITE_CLIENT_ID
+              valueFrom:
+                secretKeyRef: { name: grid-website, key: GITHUB_SITE_CLIENT_ID }
+          volumeMounts:
+            - name: github-app
+              mountPath: /run/grid-website
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim: null
+          emptyDir: {}
+        - name: github-app
+          secret:
+            secretName: grid-website
+            defaultMode: 0440
+            items:
+              - { key: app.pem, path: app.pem }

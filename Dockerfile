@@ -13,9 +13,16 @@ COPY packages/static/package.json packages/static/
 COPY packages/cms/package.json packages/cms/
 COPY examples/site/package.json examples/site/
 
+FROM scratch AS website-design
+COPY examples/site/ /
+
 FROM deps AS web
 RUN npm ci --no-audit --no-fund
 COPY . .
+COPY --from=website-design /templates examples/site/templates/
+COPY --from=website-design /public examples/site/public/
+COPY --from=website-design /islands examples/site/islands/
+COPY --from=website-design /embeds.ts /stories.ts /gridcms.config.ts examples/site/
 RUN npm run build && npm run build:islands -w examples/site
 
 FROM deps AS runtime-deps
@@ -30,8 +37,7 @@ COPY --from=backend /build/target/release/gridcms /usr/local/bin/
 COPY --from=runtime-deps /app/ ./
 COPY packages/static/src packages/static/src
 COPY packages/server/src packages/server/src
-COPY examples/site/ examples/site/
-COPY --from=web /app/examples/site/dist-islands examples/site/dist-islands
+COPY --from=web /app/examples/site/ examples/site/
 COPY --from=web /app/packages/cms/dist packages/cms/dist
 USER node
 EXPOSE 8080 8081

@@ -118,6 +118,10 @@ entry, verify its site URL, upload an image and check persistence after a
 restart. Roll back by applying the previous SHA. Image rollback leaves Git
 and the media objects untouched.
 
+## Alternative content repository
+
+To store edits in the private GitHub site repository and remove the PVC dependency, use the [website overlay](github-site/README.md). The following persistence instructions apply to the base deployment only.
+
 ## Persistence and reset
 
 - The first start seeds `/app/.data/repo` from `examples/site`. The PVC holds

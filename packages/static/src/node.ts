@@ -58,6 +58,8 @@ export function fsSource(root: string): ContentSource {
 }
 
 export interface WriteOptions extends BuildOptions {
+  /** Optional read-only content snapshot. Design files still come from root. */
+  source?: ContentSource;
   root: string;
   outDir: string;
   /** Extra folders copied to the output root, e.g. built island scripts. */
@@ -74,7 +76,7 @@ export async function buildToDisk(
   options: WriteOptions,
 ): Promise<BuildResult> {
   const root = resolve(options.root);
-  const result = await build(site, fsSource(root), options);
+  const result = await build(site, options.source ?? fsSource(root), options);
   if (result.issues.length > 0) {
     return result;
   }
@@ -92,6 +94,18 @@ export async function buildToDisk(
   }
   // Files of published entries only (stories, their data and posters).
   for (const path of new Set(site.assets?.(result.entries) ?? [])) {
+    if (options.source) {
+      // Read published story files from the same revision as the pages.
+      for (const file of await options.source.list(path)) {
+        if (!file.startsWith(path + "/")) {
+          throw new Error("Invalid asset path");
+        }
+        const target = inside(out, file);
+        await mkdir(dirname(target), { recursive: true });
+        await writeFile(target, await options.source.read(file));
+      }
+      continue;
+    }
     await cp(inside(root, path), inside(out, path), {
       recursive: true,
     }).catch(ignoreMissing);
